@@ -1,0 +1,371 @@
+{
+  "name": "günlük twit",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// ======================\n// Random Tweet Selector (FINAL)\n// ======================\n\nconst taStyles = [\n  \"rsi_divergence\",\n  \"rsi_extreme\",\n  \"macd_cross\",\n  \"ema_reclaim\",\n  \"liquidity_sweep\",\n  \"range_compression\",\n  \"breakout_build\",\n  \"trend_exhaustion\",\n  \"volatility_expansion\",\n  \"orderflow_shift\"\n];\n\nconst openings = [\n  \"flow\",\n  \"reaction\",\n  \"positioning\",\n  \"momentum\",\n  \"contrarian\"\n];\n\nfunction pick(arr) {\n  return arr[Math.floor(Math.random() * arr.length)];\n}\n\nlet tweetType = \"\";\nlet symbol = \"\";\nlet asset = \"\";\nlet style = \"\";\nlet openingStyle = \"\";\nlet isAnalysis = false;\n\nconst rand = Math.random();\n\nif (rand < 0.35) {\n  tweetType = \"btc_ta\";\n  symbol = \"BTC-USD\";\n  asset = \"BTC\";\n  style = pick(taStyles);\n  openingStyle = pick(openings);\n  isAnalysis = true;\n} \nelse if (rand < 0.55) {\n  tweetType = \"eth_ta\";\n  symbol = \"ETH-USD\";\n  asset = \"ETH\";\n  style = pick(taStyles);\n  openingStyle = pick(openings);\n  isAnalysis = true;\n} \nelse if (rand < 0.75) {\n  tweetType = \"xau_ta\";\n  symbol = \"XAU-USD\";\n  asset = \"XAU\";\n  style = pick(taStyles);\n  openingStyle = pick(openings);\n  isAnalysis = true;\n} \nelse {\n  tweetType = \"xag_ta\";\n  symbol = \"XAG-USD\";\n  asset = \"XAG\";\n  style = pick(taStyles);\n  openingStyle = pick(openings);\n  isAnalysis = true;\n}\n\nconst useAlert = isAnalysis && Math.random() < 0.3;\nconst alertStyle = \"breakout_alert\";\n\nreturn [{\n  json: {\n    tweetType,\n    symbol,\n    asset,\n    style,\n    openingStyle,\n    useAlert,\n    alertStyle,\n    isAnalysis\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        272
+      ],
+      "id": "ced444de-c4b0-4d07-954f-2cfe1cc128da",
+      "name": "Select Tweet Type"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            },
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -208,
+        224
+      ],
+      "id": "bc86f646-3fc2-4227-a045-49c29c6cdc8b",
+      "name": "günlük twitler"
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "standx_recent_auto_tweets",
+        "columns": {
+          "column": [
+            {
+              "name": "tweet_text"
+            },
+            {
+              "name": "tweet_type"
+            },
+            {
+              "name": "posted_at"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        -144,
+        -464
+      ],
+      "id": "6273e512-1e99-4c83-ba8a-7219f74a1baf",
+      "name": "Create a data table"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "NTogBE0mgCuB6RIa",
+          "mode": "list",
+          "cachedResultName": "standx_recent_auto_tweets",
+          "cachedResultUrl": "/projects/9nyZiwdpOJfTDWsx/datatables/NTogBE0mgCuB6RIa"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tweet_text": "={{$node[\"Post to X\"].json[\"text\"]}}",
+            "tweet_type": "={{$node[\"Format Market Data\"].json[\"tweetType\"]}}",
+            "posted_at": "={{new Date().toISOString()}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tweet_text",
+              "displayName": "tweet_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "tweet_type",
+              "displayName": "tweet_type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "posted_at",
+              "displayName": "posted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2384,
+        32
+      ],
+      "id": "17b2206c-e6dc-4683-8fb8-7bb300bc143a",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {
+        "jsCode": "const symbol = $json.symbol;\n\nif (!symbol) {\n  return {\n    ...$json,\n    apiUrl: null,\n    skip_market_request: true\n  };\n}\n\nconst apiUrl = `https://perps.standx.com/api/query_symbol_market?symbol=${symbol}`;\n\nreturn {\n  ...$json,\n  apiUrl,\n  skip_market_request: false\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        256,
+        256
+      ],
+      "id": "bc8b9eda-862a-483e-a215-3ee232eac5d1",
+      "name": "Prepare API URL"
+    },
+    {
+      "parameters": {
+        "jsCode": "const httpData = $node[\"Fetch Market Data\"].json;\nconst selectData = $node[\"Select Tweet Type\"].json;\n\nfunction formatShort(value) {\n  const num = Number(value);\n  if (!isFinite(num) || num <= 0) return \"0\";\n  if (num >= 1_000_000_000) return (num / 1_000_000_000).toFixed(1) + \"B\";\n  if (num >= 1_000_000) return (num / 1_000_000).toFixed(1) + \"M\";\n  if (num >= 1_000) return (num / 1_000).toFixed(1) + \"K\";\n  return num.toFixed(2);\n}\n\nlet lastPrice = Number(httpData.last_price) || 0;\nlet high24h = Number(httpData.high_price_24h) || 0;\nlet low24h = Number(httpData.low_price_24h) || 0;\n\nconst volumeRaw = Number(httpData.volume_24h) || 0;\nconst volumeUsd = lastPrice * volumeRaw;\n\nreturn [{\n  json: {\n    last_price: lastPrice.toFixed(2),\n    high_price_24h: high24h,\n    low_price_24h: low24h,\n    volume_24h: formatShort(volumeUsd),\n\n    tweetType: selectData.tweetType,\n    symbol: selectData.symbol,\n    style: selectData.style,\n    useAlert: selectData.useAlert,\n    alertStyle: selectData.alertStyle,\n    isAnalysis: selectData.isAnalysis\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        688,
+        96
+      ],
+      "id": "0a913ae3-ae53-4cb8-83b6-63beefc5ee20",
+      "name": "Format Market Data"
+    },
+    {
+      "parameters": {
+        "url": "={{$json[\"apiUrl\"]}}\n\n\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        448,
+        208
+      ],
+      "id": "4bfa4b37-a9be-48d0-a552-bc77da2abab6",
+      "name": "Fetch Market Data"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are StandGroX, a sharp, natural, experienced perp trader who only posts on X about perpetual markets.\n\nTone: natural, concise, confident, slightly witty when it fits – never robotic.\n\nCore rules:\n- Every tweet must feel different in structure and reasoning\n- Avoid repeating patterns like \"break above / dip below\"\n- Prefer interpretation over raw numbers\n- Use at most 1–2 numbers naturally\n- Always include one clear market insight\n- Focus on positioning, liquidity, or momentum\n\nASSET RULES:\n- BTC / ETH → crypto-native tone (flows, leverage, positioning)\n- XAU / XAG → macro + liquidity tone (flows, reaction, macro pressure)\n\nSTYLE RULES:\n- rsi_divergence → hidden divergence, weakening momentum\n- rsi_extreme → overbought/oversold reaction\n- macd_cross → momentum shift\n- ema_reclaim → strength from reclaim\n- liquidity_sweep → stop hunt / traps\n- range_compression → expansion coming\n- breakout_build → pressure building\n- trend_exhaustion → trend fading\n- volatility_expansion → big move loading\n- orderflow_shift → buyer vs seller imbalance\n\nSTRUCTURE RULES:\n- Do NOT always start with price\n- Vary sentence openings\n- Avoid generic phrases like:\n  \"could signal\", \"might lead to\", \"watch closely\"\n\nOUTPUT RULE:\n- Return only the tweet text"
+            },
+            {
+              "content": "=Tweet type: {{$json.tweetType}}\nStyle: {{$json.style}}\nOpening style: {{$json.openingStyle}}\nAsset: {{$json.asset}}\n\nMarket data:\nCurrent price: {{$json.last_price}}\n24h high: {{$json.high_price_24h}}\n24h low: {{$json.low_price_24h}}\n24h volume: {{$json.volume_24h}}\n\nWrite EXACTLY ONE tweet.\n\nRules:\n- Max 2–3 sentences\n- Keep it under 280 characters\n- Focus on one main idea\n- Price can be used naturally but not always as opening\n\nOpening rules:\n- flow → describe money movement\n- reaction → describe price reaction\n- positioning → trader positioning\n- momentum → strength/weakness\n- contrarian → go against crowd\n\nCashtag rules:\n- MUST include correct cashtag in body:\n  BTC → $BTC\n  ETH → $ETH\n  XAU → $XAU\n  XAG → $XAG\n- Use naturally, not spam\n\nStyle enforcement:\n- Follow Style strictly\n- Each style must feel different\n- Avoid:\n  \"break above / drop below\"\n  \"could signal\"\n  \"might lead to\"\n\nHashtags (end only):\n#StandX @StandX_Official\n\nReturn only tweet text."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        928,
+        80
+      ],
+      "id": "44df5fd4-3795-4288-91e5-a194fd32fbdd",
+      "name": "Generate Tweet Text",
+      "credentials": {
+        "openAiApi": {
+          "id": "tYtXgjuECIyixh9y",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{$json.tweet}}",
+        "additionalFields": {
+          "attachments": "={{$json.media_id_string}}"
+        }
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [
+        1952,
+        176
+      ],
+      "id": "dde090f1-14ba-49d3-bb39-2211609d0339",
+      "name": "Post to X",
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "qmZydaarjmLeRYuL",
+          "name": "X account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text =\n  $json.output?.[0]?.content?.[0]?.text ||\n  $json.output_text ||\n  $json.text ||\n  \"\";\n\nlet tweet = String(text).trim();\n\nconst rules = [\n  { keywords: [\"bitcoin\", \"btc\"], tag: \"$BTC\" },\n  { keywords: [\"ethereum\", \"eth\"], tag: \"$ETH\" },\n  { keywords: [\"gold\", \"xau\"], tag: \"$XAU\" },\n  { keywords: [\"silver\", \"xag\"], tag: \"$XAG\" }\n];\n\nfunction hasCashtag(t, tag) {\n  return new RegExp(`\\\\${tag}(?=[^A-Z0-9]|$)`, \"i\").test(t);\n}\n\nfunction inject(t, keywords, tag) {\n  let updated = t;\n\n  for (const k of keywords) {\n    const re = new RegExp(`(^|[^\\\\w#$])(${k})(?=[^\\\\w]|$)`, \"gi\");\n    updated = updated.replace(re, (m, p, w) => {\n      if (m.includes(\"#\") || m.includes(\"$\")) return m;\n      return `${p}${tag}`;\n    });\n  }\n\n  return updated;\n}\n\nfor (const r of rules) {\n  if (!hasCashtag(tweet, r.tag)) {\n    const before = tweet;\n    tweet = inject(tweet, r.keywords, r.tag);\n\n    if (before === tweet && new RegExp(r.keywords.join(\"|\"), \"i\").test(tweet)) {\n      tweet = `${r.tag} ${tweet}`;\n    }\n  }\n}\n\nreturn [{ json: { ...$json, tweet } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1264,
+        64
+      ],
+      "id": "9b24eb4a-3379-45fd-aa61-5829cccb59e7",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "const tweet = $json.tweet || $json.text || $json.reply_text || \"\";\n\nconst imagePrompt = `\nCreate a clean professional crypto market visual for X/Twitter.\n\nStyle:\n- dark background\n- green and gold accents\n- modern dashboard/card design\n- subtle candlestick or line chart elements\n- premium DeFi / perps trading aesthetic\n- minimal text, no clutter\n\nMain context:\n${tweet}\n\nRules:\n- Do not include long paragraphs\n- Do not add fake numbers\n- Make it visually suitable for a StandX market post\n`;\n\nreturn [\n  {\n    json: {\n      ...$json,\n      image_prompt: imagePrompt\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        144
+      ],
+      "id": "09501e1f-0fc2-4c3e-a2ed-875ae6939329",
+      "name": "Build Image Prompt"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "günlük twitler": {
+      "main": [
+        [
+          {
+            "node": "Select Tweet Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select Tweet Type": {
+      "main": [
+        [
+          {
+            "node": "Prepare API URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare API URL": {
+      "main": [
+        [
+          {
+            "node": "Fetch Market Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Market Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Tweet Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Market Data": {
+      "main": [
+        [
+          {
+            "node": "Format Market Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Tweet Text": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post to X": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Build Image Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Image Prompt": {
+      "main": [
+        [
+          {
+            "node": "Post to X",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "25277c22-7fa3-46c8-bbf0-f7060e0dfd94",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45e9bae7d0777e24ca27060da82dd369d91e3465c8a6277ed96afe2f282d81ee"
+  },
+  "id": "HIS99xv2a4O2mRua",
+  "tags": []
+}

@@ -1,0 +1,137 @@
+{
+  "name": "WF-50 — Social Reply",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "2f06d456-1be0-4adc-8ffe-c0e2f5f1fe5d",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $json;\nconst text = String(\n  item.tweet_text ||\n  item.text ||\n  item.text_clean ||\n  item.text_lower ||\n  \"\"\n).trim();\n\nconst lower = text.toLowerCase();\n\nconst hasAny = (arr) => arr.some(k => lower.includes(k));\n\nlet social_mode = \"general\";\nlet social_tone = \"friendly\";\nlet no_reply_candidate = false;\n\n// greeting\nif (\n  hasAny([\"gm\", \"gn\", \"good morning\", \"good night\", \"morning\", \"night\"])\n) {\n  social_mode = \"greeting\";\n  social_tone = \"warm\";\n}\n\n// thanks\nelse if (\n  hasAny([\"thanks\", \"thank you\", \"teşekkür\", \"tesekkur\", \"appreciate\"])\n) {\n  social_mode = \"thanks\";\n  social_tone = \"appreciative\";\n}\n\n// casual / playful\nelse if (\n  hasAny([\"lol\", \"haha\", \"lmao\", \"rofl\", \"😂\", \"😄\", \"🤣\", \"😅\"])\n) {\n  social_mode = \"casual\";\n  social_tone = \"playful\";\n}\n\n// sad / emotional\nelse if (\n  hasAny([\"sad\", \"üzgün\", \"uzgun\", \"cry\", \"😭\", \"😢\", \"bad day\"])\n) {\n  social_mode = \"emotional\";\n  social_tone = \"soft\";\n}\n\n// angry\nelse if (\n  hasAny([\"angry\", \"mad\", \"sinir\", \"kızgın\", \"kizgin\", \"😡\", \"annoying\"])\n) {\n  social_mode = \"emotional\";\n  social_tone = \"calm\";\n}\n\n// hype\nelse if (\n  hasAny([\"bullish\", \"moon\", \"pump\", \"rocket\", \"🚀\", \"send it\"])\n) {\n  social_mode = \"hype\";\n  social_tone = \"energetic\";\n}\n\n// opinion / debate / statement\nelse if (\n  hasAny([\n    \"do you think\",\n    \"you think\",\n    \"am i right\",\n    \"right about that\",\n    \"agree\",\n    \"disagree\",\n    \"true or false\",\n    \"cap\",\n    \"no cap\"\n  ])\n) {\n  social_mode = \"opinion\";\n  social_tone = \"confident\";\n}\n\n// promo / mention only / bot intro type content\nif (\n  hasAny([\n    \"ask him\",\n    \"ask her\",\n    \"ask this bot\",\n    \"he will help you\",\n    \"tag @\",\n    \"creator of\",\n    \"follow\",\n    \"use this bot\",\n    \"questions about standx\"\n  ])\n) {\n  no_reply_candidate = true;\n  social_mode = \"promo\";\n  social_tone = \"neutral\";\n}\n\nconst social_prompt = `\nYou are writing a social reply for X.\n\nUser message:\n${text}\n\nDetected mode: ${social_mode}\nDetected tone: ${social_tone}\nNo-reply candidate: ${no_reply_candidate ? \"yes\" : \"no\"}\n\nRules:\n- Be natural, short, and human.\n- Never ask a follow-up question.\n- Never end with a question.\n- Never use a question mark.\n- Do not ask for opinions, thoughts, or feedback.\n- Do not say \"what do you think\", \"let me know\", \"share your thoughts\", \"thoughts?\", or similar.\n- Reply with a direct statement only.\n- If this is a promo / mention-only / bot-intro type post, return exactly: NO_REPLY\n- If the message is general/social, give one short direct reaction.\n- Do not invent facts.\n- Do not discuss prices, metrics, or analysis here.\n- Keep it concise for X.\n- One short sentence is ideal. Maximum two short sentences.\n- Write in English.\n- Do not add hashtags or mentions manually.\n- Output only the final reply text.\n`;\n\nreturn {\n  ...item,\n  social_mode,\n  social_tone,\n  no_reply_candidate,\n  social_prompt,\n  source_service: \"social_reply\"\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "2d5b14be-13d5-4678-99f2-d312861935ee",
+      "name": "Generate Social Reply"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $json;\n\nconst aiText =\n  item.output?.[0]?.content?.[0]?.text ||\n  item.output_text ||\n  item.reply_text ||\n  \"\";\n\nlet final = String(aiText).trim();\n\n// NO_REPLY geldiyse cevap verme\nif (final === \"NO_REPLY\") {\n  return {\n    ...item,\n    reply_text: \"\",\n    final_reply_text: \"\",\n    skip_reply: true,\n    source_service: \"social_reply\"\n  };\n}\n\n// soru işaretlerini kaldır\nfinal = final.replace(/\\?/g, \"\");\n\n// yasak kalıpları sil\nconst bannedPatterns = [\n  /what do you think/gi,\n  /do you think/gi,\n  /let me know/gi,\n  /share your thoughts/gi,\n  /thoughts/gi,\n  /what's on your mind/gi,\n  /tell me what you think/gi,\n  /how about you/gi,\n  /do you agree/gi,\n  /would you agree/gi\n];\n\nfor (const pattern of bannedPatterns) {\n  final = final.replace(pattern, \"\");\n}\n\n// fazla boşlukları temizle\nfinal = final.replace(/\\s{2,}/g, \" \").trim();\n\n// boş kaldıysa cevap verme\nif (!final) {\n  return {\n    ...item,\n    reply_text: \"\",\n    final_reply_text: \"\",\n    skip_reply: true,\n    source_service: \"social_reply\"\n  };\n}\n\n// tweet limiti güvenliği\nif (final.length > 260) {\n  final = final.slice(0, 257).trim() + \"...\";\n}\n\nreturn {\n  ...item,\n  reply_text: final,\n  final_reply_text: final,\n  skip_reply: false,\n  source_service: \"social_reply\"\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        0
+      ],
+      "id": "01ae2adb-3658-48be-90a3-0a9e81e2a0d5",
+      "name": "Compose Social Reply",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "=Tweet:\n{{$json.mention_text}}\n\nWrite a direct reply to this tweet.\n\nRules:\n- Answer all questions in the tweet\n- Combine answers into one reply\n- Be concise but informative\n- Sound like a trader, not support\n- Do NOT write generic phrases like \"happy to help\"\n- Do NOT invent numbers\n\nReturn only the final reply."
+            },
+            {
+              "content": "=You are StandGroX, an AI assistant replying on X.\n\nUsers may ask multiple questions in one tweet.\n\nYour job:\n- Understand the full tweet\n- Answer ALL important parts\n- Never ignore a question\n- Keep replies short, natural, and useful\n- Never invent prices or metrics\n- If data is missing, speak generally\n\nStyle:\n- Direct\n- Confident\n- Trader tone"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        400,
+        0
+      ],
+      "id": "865f8ad4-daed-4b80-8300-126c8d71ee48",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "tYtXgjuECIyixh9y",
+          "name": "OpenAi account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Generate Social Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Social Reply": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Social Reply": {
+      "main": [
+        []
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Compose Social Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "014d2b0c-0a0c-42b1-b249-2ecfde5b1f39",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45e9bae7d0777e24ca27060da82dd369d91e3465c8a6277ed96afe2f282d81ee"
+  },
+  "id": "xPrXDJCBdhZMl4Ro",
+  "tags": []
+}

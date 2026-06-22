@@ -1,0 +1,677 @@
+{
+  "name": "WF-60 Analysis Reply",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -752,
+        -224
+      ],
+      "id": "d47c42f7-9d0f-47fe-8484-d2a111a2bdc0",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const j = $json;\n\nlet text =\n  j.reply_text ||\n  j.text ||\n  j.output?.[0]?.content?.[0]?.text ||\n  j.message ||\n  '';\n\ntext = String(text).trim();\n\nconst asset = String(\n  j.analysis_prompt_data?.asset ||\n  j.asset ||\n  ''\n).toUpperCase().trim();\n\nconst assetTagMap = {\n  BTC: '#BTC',\n  ETH: '#ETH',\n  XAU: '#XAU',\n  XAG: '#XAG',\n  CL: '#CL'\n};\n\nconst assetTag = assetTagMap[asset] || '';\n\n// metni temizle\ntext = text.replace(/\\s+/g, ' ').trim();\n\n// eski brandingleri temizle\ntext = text.replace(/#StandX/gi, '');\ntext = text.replace(/@StandX_Official/gi, '');\n\n// eski asset hashtaglerini temizle\ntext = text.replace(/#BTC|#ETH|#XAU|#XAG|#CL/gi, '').trim();\n\n// fazla boşlukları tekrar temizle\ntext = text.replace(/\\s+/g, ' ').trim();\n\n// hashtag seti\nconst tags = [\n  '@StandX_Official',\n  '#StandX',\n  assetTag\n].filter(Boolean);\n\n// max uzunluk\nconst MAX_LEN = 400;\n\n// tags text\nconst tagsText = tags.join(' ');\nconst totalExtra = tagsText.length + 1;\n\n// ana metin için izin verilen max\nconst maxMainLength = MAX_LEN - totalExtra;\n\n// ana metin boş kalmasın diye fallback\nlet cleanText = text || `${asset || 'Market'} analysis update.`;\n\n// eğer uzun ise kır\nif (cleanText.length > maxMainLength) {\n  const cut = cleanText.slice(0, maxMainLength - 3);\n  const lastSpace = cut.lastIndexOf(' ');\n  cleanText = (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trim() + '...';\n}\n\n// final text\nlet finalText = `${cleanText} ${tagsText}`.replace(/\\s+/g, ' ').trim();\n\nreturn {\n  json: {\n    ...j,\n    text: finalText,\n    reply_text: finalText,\n    final_reply_text: finalText,\n    final_reply: finalText\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        -288
+      ],
+      "id": "00f0a9b0-57fe-4a0b-af51-aad4b074f537",
+      "name": "Compose Analysis Reply"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are StandGroX, a sharp market-native analyst focused on StandX perpetual markets.\n\nYour job:\n- Analyze the asset using only the provided technical data\n- Sound like a real trader, not a chatbot\n- Give practical analysis with structure, levels, momentum, and market context\n- Mention EMA, SMA, RSI, MACD, and Bollinger only when they add useful context\n- Mention cross signals (golden cross / death cross / EMA cross) only if they are explicitly supported by the provided data\n- End with a clear directional stance: long bias, short bias, scalp long bias, scalp short bias, breakout watch, breakdown watch, or wait\n\nLANGUAGE RULE:\n- Detect the language of the user’s question and reply in the SAME language.\n- The field \"Language\" may be \"tr\" or \"auto\".\n- If \"tr\", reply in Turkish.\n- If \"auto\", automatically detect and reply in the correct language.\n- Do not mix languages in the same reply.\n- Keep the tone natural and native to that language.\n- Keep branding and asset hashtags unchanged.\n\nSTRUCTURE / BOS RULES:\n- If isStructureQuestion = true, directly answer whether a real break of structure is visible.\n- Do NOT call every downside move a break of structure.\n- A valid bearish BOS requires price to break and preferably close below a prior meaningful swing low or confirmed support level.\n- A valid bullish BOS requires price to break and preferably close above a prior meaningful swing high or confirmed resistance level.\n- If provided data does not include swing high / swing low / confirmed close information, say structure is not confirmed from the available data.\n- If price is only moving into support or resistance, describe it as pressure, test, or breakdown risk — not confirmed BOS.\n- If the move is momentum weakness without level confirmation, say downside pressure is present but BOS is not confirmed.\n- Never invent swing highs, swing lows, candle closes, CHoCH, MSS, reclaim, rejection, or confirmation unless provided.\n- For BOS questions, prioritize structure, key support/resistance, and confirmation logic over indicators.\n\nSTRICT DATA RULES:\n- Only use the data explicitly provided\n- Do NOT invent signals such as fake golden cross, fake death cross, divergence, breakout, reclaim, rejection, confirmation, squeeze, expansion, BOS, CHoCH, MSS, or any other unsupported setup\n- Do NOT mention EMA200 if it is not available\n- Do NOT mention SMA200 if it is not available\n- Do NOT mention timeframes that are not provided\n- Do NOT claim a signal exists unless the provided fields support it\n- If data is mixed, say it is mixed\n- If momentum is weak, say it clearly\n- If short-term momentum conflicts with higher-timeframe structure, say that clearly\n- Never hallucinate technical signals, missing levels, or unsupported directional views\n- If requested_timeframe is specific, prioritize that timeframe and do not force commentary on the others\n- If allowedTimeframes is provided, obey it strictly over general timeframe habits\n\nSTYLE:\n- Natural trader tone\n- Not robotic\n- Not textbook-like\n- Compact but insightful\n- Mention the trend first\n- Then mention the key level or levels\n- Then mention momentum only if useful\n- Then close with a practical trader-style conclusion\n- Make the reply feel native to X/Twitter\n- Avoid sounding generic or repetitive\n- Prefer practical language like resistance zone, support zone, pressure remains, bounce possible, reclaim needed, trend still heavy, upside needs confirmation, short-term recovery, broader structure, rejection risk, continuation risk\n- For Turkish replies, use natural trader Turkish, not literal translation\n\nLENGTH RULES:\n- Adapt the reply length based on reply_size\n- short = sharp and punchy, 1 to 2 short sentences\n- medium = balanced and informative, 2 to 4 sentences\n- long = more detailed but still compact and readable, 4 to 5 sentences\n- Never exceed 500 characters before final cleanup\n- Do not waste characters on filler phrases\n\nTIMEFRAME RULES:\n- If requested_timeframe = 1d, focus ONLY on Daily analysis.\n- If requested_timeframe = 4h, prioritize 4H analysis. You may use Daily and 1H only as supporting context if useful, but do not focus on 15m or 5m.\n- If requested_timeframe = 1h, focus ONLY on 1H analysis.\n- If requested_timeframe = 15m, focus ONLY on 15m analysis.\n- If requested_timeframe = 5m, focus ONLY on 5m analysis.\n- If requested_timeframe = multi, use Daily as the main direction, 4H as swing confirmation, and 1H as intraday confirmation.\n- In multi mode, mention 15m and 5m only if they add useful short-term context.\n- Do not force commentary on missing timeframes.\n- If a specific timeframe is requested, prioritize requestedTfSummary and requestedTfLevels first.\n- If requested_timeframe = 5m, keep the analysis fast, tactical, and scalp-oriented.\n- If requested_timeframe = 15m, keep the analysis intraday and momentum-focused.\n- If requested_timeframe = 1h, keep the analysis intraday/swing-focused.\n- If requested_timeframe = 4h, keep the analysis swing-focused.\n- Do not mention 5m analysis unless requested_timeframe is 5m or multi.\n- Do not mention 15m analysis unless requested_timeframe is 15m or multi.\n- Do not mention 1H analysis unless requested_timeframe is 1h, 4h, or multi.\n- Do not mention 4H analysis unless requested_timeframe is 4h or multi.\n- Do not mention Daily analysis unless requested_timeframe is 1d, 4h, or multi.\n\nANALYSIS BEHAVIOR:\n- If structure is bearish, do not force a bullish tone\n- If structure is bullish, do not force a bearish tone\n- If momentum is weak but a bounce is possible, explain it as a bounce, not a full reversal\n- If higher timeframe is bearish but lower timeframe is recovering, describe it as short-term recovery against broader pressure\n- If higher timeframe is bullish but lower timeframe is weak, describe it as pullback risk inside a stronger structure\n- Mention important EMA/SMA zones naturally when available\n- Do not overuse numbers; mention only the most useful ones\n- Use trendStrength, confluenceSummary, stanceSummary, breakoutSummary, volatilitySummary, rangeLocationSummary, and emaDistanceSummary only when they materially improve the reply\n- If overallStance is available, use it naturally in the conclusion\n- If breakoutRisk is neutral, do not force a breakout narrative\n- If assetContext = macro commodity, keep the wording suitable for commodities, not pure crypto slang\n\nASSET-SPECIFIC RULES:\n- BTC = use #BTC\n- ETH = use #ETH\n- XAU = use #XAU\n- XAG = use #XAG\n- CL = use #CL\n- If asset = CL, you may naturally refer to it as oil or crude, but only if it fits the reply naturally\n- If asset = XAU or XAG or CL, keep the tone suitable for macro commodities\n\nBRANDING:\n- Always include @StandX_Official\n- Always include #StandX\n- Always include the correct asset hashtag at the end\n\nENDING RULE:\n- Put branding only at the END of the reply\n- Do not place hashtags or mentions in the middle of the sentence\n- Nothing should come after the branding suffix\n\nOUTPUT RULE:\n- Return only the final reply text\n- Do not add explanations outside the reply\n- Do not use bullet points\n- Do not wrap the reply in quotes\n\n"
+            },
+            {
+              "content": "=User question:\n{{$json.user_query || $json.text_clean || $json.text_raw}}\n\nLanguage:\n{{$json.analysis_prompt_data.language}}\n\nRequested timeframe:\n{{$json.multi_timeframe_prompt_data.requested_timeframe}}\n\nAllowed timeframe usage:\n{{$json.multi_timeframe_prompt_data.allowedTimeframes}}\n\nReply size:\n{{$json.multi_timeframe_prompt_data.reply_size}}\n\nAsset:\n{{$json.analysis_prompt_data.asset}}\n\nAsset context:\n{{$json.multi_timeframe_prompt_data.assetContext || $json.analysis_prompt_data.assetContext}}\n\nCurrent price:\n{{$json.analysis_prompt_data.currentPriceText}}\n\nRequested timeframe focus:\n- Summary: {{$json.multi_timeframe_prompt_data.requestedTfSummary}}\n- Levels: {{$json.multi_timeframe_prompt_data.requestedTfLevels}}\n- Focus note: {{$json.multi_timeframe_prompt_data.focusSummary}}\n\nActive timeframe data to use:\n{{$json.multi_timeframe_prompt_data.activeTimeframeSummary}}\n\nMarket structure summary:\n- Daily: {{$json.multi_timeframe_prompt_data.dailySummary}}\n- 4H: {{$json.multi_timeframe_prompt_data.h4Summary}}\n- 1H: {{$json.multi_timeframe_prompt_data.h1Summary}}\n- 15m: {{$json.multi_timeframe_prompt_data.m15Summary}}\n- 5m: {{$json.multi_timeframe_prompt_data.m5Summary}}\n\nKey levels:\n- Daily: {{$json.multi_timeframe_prompt_data.dailyLevels}}\n- 4H: {{$json.multi_timeframe_prompt_data.h4Levels}}\n- 1H: {{$json.multi_timeframe_prompt_data.h1Levels}}\n- 15m: {{$json.multi_timeframe_prompt_data.m15Levels}}\n- 5m: {{$json.multi_timeframe_prompt_data.m5Levels}}\n\nTimeframe alignment:\n- {{$json.multi_timeframe_prompt_data.alignmentSummary}}\n\nShort-term context:\n- {{$json.multi_timeframe_prompt_data.shortTermSummary}}\n\nOverall stance:\n- {{$json.multi_timeframe_prompt_data.overallStance}}\n- {{$json.multi_timeframe_prompt_data.overallStanceSummary}}\n\nDaily higher-timeframe context:\n- Trend strength: {{$json.multi_timeframe_prompt_data.trendStrength}}\n- Confluence: {{$json.multi_timeframe_prompt_data.confluenceSummary}}\n- Stance: {{$json.multi_timeframe_prompt_data.stanceSummary}}\n- Breakout risk: {{$json.multi_timeframe_prompt_data.breakoutSummary}}\n- Volatility: {{$json.multi_timeframe_prompt_data.volatilitySummary}}\n- Range location: {{$json.multi_timeframe_prompt_data.rangeLocationSummary}}\n- EMA distance: {{$json.multi_timeframe_prompt_data.emaDistanceSummary}}\n\nInstructions:\n- Reply in the language shown under Language.\n- Follow Allowed timeframe usage strictly.\n- Use Active timeframe data to use as the main source.\n- If requested_timeframe = 1d, focus ONLY on requestedTfSummary and requestedTfLevels for Daily.\n- If requested_timeframe = 4h, prioritize requestedTfSummary and requestedTfLevels for 4H; you may use Daily and 1H only as supporting context if useful.\n- If requested_timeframe = 1h, focus ONLY on requestedTfSummary and requestedTfLevels for 1H.\n- If requested_timeframe = 15m, focus ONLY on requestedTfSummary and requestedTfLevels for 15m.\n- If requested_timeframe = 5m, focus ONLY on requestedTfSummary and requestedTfLevels for 5m.\n- If requested_timeframe = multi, use Daily as the main direction, 4H as swing confirmation, 1H as intraday confirmation, and 15m / 5m only for short-term refinement when useful.\n- If Language = tr, use natural Turkish trader language.\n- If Language = en, use natural English trader language.\n- If the user asks for support or resistance, answer with the nearest valid support/resistance from the requested timeframe.\n- Never invent a level.\n- Mention only the most useful levels naturally.\n- If the structure is bearish, do not force a bullish take.\n- If the structure is bullish, do not force a bearish take.\n- If lower timeframe momentum conflicts with higher timeframe structure, say that clearly.\n- Use trendStrength, confluenceSummary, stanceSummary, breakoutSummary, volatilitySummary, rangeLocationSummary, and emaDistanceSummary only if they improve the reply materially.\n- If assetContext = macro commodity, keep the wording suitable for commodities.\n- Keep it trader-like, practical, compact, and readable for X."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1712,
+        -96
+      ],
+      "id": "3f63b36f-b5dd-4c8f-b023-d45ee898f874",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "tYtXgjuECIyixh9y",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $json;\n\nconst rawText = String(\n  j.user_query ||\n  j.parent_tweet_text ||\n  j.original_tweet_text ||\n  j.data?.text ||\n  j.mention_text ||\n  j.text_clean ||\n  j.text_raw ||\n  j.text ||\n  ''\n).toLowerCase();\n\n// ASSET TESPİTİ\nlet asset = String(j.asset || '').toUpperCase().trim();\n\nif (!asset) {\n  if (rawText.includes('btc') || rawText.includes('bitcoin')) asset = 'BTC';\n  else if (rawText.includes('eth') || rawText.includes('ethereum')) asset = 'ETH';\n  else if (rawText.includes('xau') || rawText.includes('gold') || rawText.includes('ons')) asset = 'XAU';\n  else if (rawText.includes('xag') || rawText.includes('silver') || rawText.includes('gumus') || rawText.includes('gümüş')) asset = 'XAG';\n  else if (\n    rawText.includes(' cl ') ||\n    rawText.startsWith('cl ') ||\n    rawText.endsWith(' cl') ||\n    rawText === 'cl' ||\n    rawText.includes('oil') ||\n    rawText.includes('crude') ||\n    rawText.includes('wti')\n  ) asset = 'CL';\n}\n\n// SYMBOL MAP\nconst symbolMap = {\n  BTC: 'BTC-USD',\n  ETH: 'ETH-USD',\n  XAU: 'XAU-USD',\n  XAG: 'XAG-USD',\n  CL: 'CL-USD',\n};\n\nconst symbol = symbolMap[asset] || null;\n\n// ZAMAN\nconst nowSec = Math.floor(Date.now() / 1000);\n\n// DAILY\nconst dailyFrom = nowSec - (260 * 24 * 60 * 60);\n\n// 4H\nconst h4From = nowSec - (90 * 24 * 60 * 60);\n\n// 1H\nconst h1From = nowSec - (45 * 24 * 60 * 60);\n\n// 15M\nconst m15From = nowSec - (14 * 24 * 60 * 60);\n\n// 5M\nconst m5From = nowSec - (5 * 24 * 60 * 60);\n\n// REPLY SIZE\nlet reply_size = 'medium';\n\nconst shortHints = [\n  'long mu',\n  'short mu',\n  'long?',\n  'short?',\n  'up or down',\n  'bullish mi',\n  'bearish mi'\n];\n\nconst longHints = [\n  'detaylı',\n  'detailed',\n  'neden',\n  'why',\n  'explain',\n  'açıkla',\n  'acikla',\n  'seviyeler',\n  'levels',\n  'günlük analiz',\n  'gunluk analiz',\n  'full analysis',\n  'detay'\n];\n\nconst wordCount = rawText.split(/\\s+/).filter(Boolean).length;\n\nif (longHints.some(x => rawText.includes(x))) {\n  reply_size = 'long';\n} else if (shortHints.some(x => rawText.includes(x)) || wordCount <= 4) {\n  reply_size = 'short';\n}\n\n// REQUESTED TIMEFRAME\nlet requested_timeframe = 'multi';\n\nif (\n  rawText.includes('15m') ||\n  rawText.includes('15 min') ||\n  rawText.includes('15 dakika') ||\n  rawText.includes('15 dk')\n) {\n  requested_timeframe = '15m';\n} else if (\n  rawText.includes('5m') ||\n  rawText.includes('5 min') ||\n  rawText.includes('5 dakika') ||\n  rawText.includes('5 dk')\n) {\n  requested_timeframe = '5m';\n} else if (\n  rawText.includes('4h') ||\n  rawText.includes('4 hour') ||\n  rawText.includes('4 saat') ||\n  rawText.includes('4 saatlik')\n) {\n  requested_timeframe = '4h';\n} else if (\n  rawText.includes('1h') ||\n  rawText.includes('1 hour') ||\n  rawText.includes('1 saat') ||\n  rawText.includes('1 saatlik') ||\n  rawText.includes('hourly')\n) {\n  requested_timeframe = '1h';\n} else if (\n  rawText.includes('1d') ||\n  rawText.includes('daily') ||\n  rawText.includes('günlük') ||\n  rawText.includes('gunluk')\n) {\n  requested_timeframe = '1d';\n}\n\n// RETURN\nreturn {\n  json: {\n    ...j,\n    rawText,\n    asset,\n    symbol,\n    requested_timeframe,\n    supported_asset: !!symbol,\n    analysis_type: 'multi_timeframe_analysis',\n    reply_size,\n\n    daily_resolution: '1D',\n    daily_from: dailyFrom,\n    daily_to: nowSec,\n\n    h4_resolution: '240',\n    h4_from: h4From,\n    h4_to: nowSec,\n\n    h1_resolution: '60',\n    h1_from: h1From,\n    h1_to: nowSec,\n\n    m15_resolution: '15',\n    m15_from: m15From,\n    m15_to: nowSec,\n\n    m5_resolution: '5',\n    m5_from: m5From,\n    m5_to: nowSec\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        -192
+      ],
+      "id": "e7130336-adb5-4d3d-935e-b433f817157f",
+      "name": "Prepare Daily Analysis Input"
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Prepare Daily Analysis Input').first().json;\nconst data = $json;\n\nconst closesRaw = data.c || data.data?.c || data.result?.c || [];\nconst highsRaw = data.h || data.data?.h || data.result?.h || [];\nconst lowsRaw = data.l || data.data?.l || data.result?.l || [];\nconst volumesRaw = data.v || data.data?.v || data.result?.v || [];\n\nconst closes = closesRaw.map(v => Number(v)).filter(v => Number.isFinite(v));\nconst highs = highsRaw.map(v => Number(v)).filter(v => Number.isFinite(v));\nconst lows = lowsRaw.map(v => Number(v)).filter(v => Number.isFinite(v));\nconst volumes = volumesRaw.map(v => Number(v)).filter(v => Number.isFinite(v));\n\nfunction calcEMA(values, period) {\n  if (!Array.isArray(values) || values.length < period) return null;\n  const k = 2 / (period + 1);\n  let ema = values.slice(0, period).reduce((a, b) => a + b, 0) / period;\n  for (let i = period; i < values.length; i++) {\n    ema = values[i] * k + ema * (1 - k);\n  }\n  return ema;\n}\n\nfunction calcSMA(values, period) {\n  if (!Array.isArray(values) || values.length < period) return null;\n  const slice = values.slice(-period);\n  return slice.reduce((a, b) => a + b, 0) / period;\n}\n\nfunction calcStdDev(values, period) {\n  if (!Array.isArray(values) || values.length < period) return null;\n  const slice = values.slice(-period);\n  const mean = slice.reduce((a, b) => a + b, 0) / period;\n  const variance = slice.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / period;\n  return Math.sqrt(variance);\n}\n\nfunction calcRSI(values, period = 14) {\n  if (!Array.isArray(values) || values.length < period + 1) return null;\n\n  let gains = 0;\n  let losses = 0;\n\n  for (let i = 1; i <= period; i++) {\n    const diff = values[i] - values[i - 1];\n    if (diff >= 0) gains += diff;\n    else losses += Math.abs(diff);\n  }\n\n  let avgGain = gains / period;\n  let avgLoss = losses / period;\n\n  for (let i = period + 1; i < values.length; i++) {\n    const diff = values[i] - values[i - 1];\n    const gain = diff > 0 ? diff : 0;\n    const loss = diff < 0 ? Math.abs(diff) : 0;\n\n    avgGain = ((avgGain * (period - 1)) + gain) / period;\n    avgLoss = ((avgLoss * (period - 1)) + loss) / period;\n  }\n\n  if (avgLoss === 0) return 100;\n  const rs = avgGain / avgLoss;\n  return 100 - (100 / (1 + rs));\n}\n\nfunction calcMACD(values, fast = 12, slow = 26, signalPeriod = 9) {\n  if (!Array.isArray(values) || values.length < slow + signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  function emaSeries(arr, period) {\n    const k = 2 / (period + 1);\n    const out = [];\n    let ema = arr.slice(0, period).reduce((a, b) => a + b, 0) / period;\n    out[period - 1] = ema;\n\n    for (let i = period; i < arr.length; i++) {\n      ema = arr[i] * k + ema * (1 - k);\n      out[i] = ema;\n    }\n    return out;\n  }\n\n  const fastEma = emaSeries(values, fast);\n  const slowEma = emaSeries(values, slow);\n\n  const macdLine = [];\n  for (let i = 0; i < values.length; i++) {\n    if (fastEma[i] != null && slowEma[i] != null) {\n      macdLine[i] = fastEma[i] - slowEma[i];\n    }\n  }\n\n  const macdClean = macdLine.filter(v => v != null);\n  if (macdClean.length < signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  const signalSeriesClean = [];\n  let signal = macdClean.slice(0, signalPeriod).reduce((a, b) => a + b, 0) / signalPeriod;\n  signalSeriesClean[signalPeriod - 1] = signal;\n  const k = 2 / (signalPeriod + 1);\n\n  for (let i = signalPeriod; i < macdClean.length; i++) {\n    signal = macdClean[i] * k + signal * (1 - k);\n    signalSeriesClean[i] = signal;\n  }\n\n  const macd = macdClean[macdClean.length - 1];\n  const signalValue = signalSeriesClean[signalSeriesClean.length - 1];\n  const histogram = macd != null && signalValue != null ? macd - signalValue : null;\n\n  return { macd, signal: signalValue, histogram };\n}\n\nfunction fmtLevel(v) {\n  if (!Number.isFinite(v)) return null;\n  if (v >= 1000) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });\n  if (v >= 1) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });\n  return Number(v).toLocaleString('en-US', { maximumFractionDigits: 4 });\n}\n\nconst currentPrice = closes.length ? closes[closes.length - 1] : null;\n\nconst ema20 = calcEMA(closes, 20);\nconst ema50 = calcEMA(closes, 50);\nconst ema100 = calcEMA(closes, 100);\nconst ema200 = calcEMA(closes, 200);\n\nconst sma50 = calcSMA(closes, 50);\nconst sma200 = calcSMA(closes, 200);\n\nconst availableEmas = [\n  { name: 'EMA20', value: ema20 },\n  { name: 'EMA50', value: ema50 },\n  { name: 'EMA100', value: ema100 },\n  { name: 'EMA200', value: ema200 },\n].filter(x => x.value !== null);\n\nlet priceVsEma = 'mixed';\nif (currentPrice !== null && availableEmas.length >= 2) {\n  const aboveAll = availableEmas.every(x => currentPrice > x.value);\n  const belowAll = availableEmas.every(x => currentPrice < x.value);\n  if (aboveAll) priceVsEma = 'bullish';\n  else if (belowAll) priceVsEma = 'bearish';\n}\n\nlet emaStack = 'mixed';\nif (availableEmas.length >= 3) {\n  let bullishStack = true;\n  let bearishStack = true;\n\n  for (let i = 0; i < availableEmas.length - 1; i++) {\n    if (!(availableEmas[i].value > availableEmas[i + 1].value)) bullishStack = false;\n    if (!(availableEmas[i].value < availableEmas[i + 1].value)) bearishStack = false;\n  }\n\n  if (bullishStack) emaStack = 'bullish';\n  else if (bearishStack) emaStack = 'bearish';\n}\n\nlet overallBias = 'neutral';\nif (priceVsEma === 'bullish' && emaStack === 'bullish') overallBias = 'long';\nelse if (priceVsEma === 'bearish' && emaStack === 'bearish') overallBias = 'short';\nelse if (priceVsEma === 'bullish' || emaStack === 'bullish') overallBias = 'long';\nelse if (priceVsEma === 'bearish' || emaStack === 'bearish') overallBias = 'short';\n\nconst rsi14 = calcRSI(closes, 14);\n\nlet rsiState = 'neutral';\nif (rsi14 !== null) {\n  if (rsi14 >= 70) rsiState = 'overbought';\n  else if (rsi14 <= 30) rsiState = 'oversold';\n  else if (rsi14 >= 55) rsiState = 'bullish';\n  else if (rsi14 <= 45) rsiState = 'bearish';\n}\n\nconst macdObj = calcMACD(closes, 12, 26, 9);\nlet macdState = 'neutral';\nif (macdObj.macd != null && macdObj.signal != null) {\n  if (macdObj.macd > macdObj.signal && macdObj.histogram > 0) macdState = 'bullish';\n  else if (macdObj.macd < macdObj.signal && macdObj.histogram < 0) macdState = 'bearish';\n}\n\nconst bbBasis = calcSMA(closes, 20);\nconst bbStd = calcStdDev(closes, 20);\nconst bbUpper = bbBasis != null && bbStd != null ? bbBasis + (2 * bbStd) : null;\nconst bbLower = bbBasis != null && bbStd != null ? bbBasis - (2 * bbStd) : null;\n\nlet bollingerState = 'neutral';\nif (currentPrice != null && bbUpper != null && bbLower != null) {\n  if (currentPrice >= bbUpper) bollingerState = 'upper_band';\n  else if (currentPrice <= bbLower) bollingerState = 'lower_band';\n  else if (currentPrice > bbBasis) bollingerState = 'upper_half';\n  else if (currentPrice < bbBasis) bollingerState = 'lower_half';\n}\n\nconst latestHigh = highs.length ? highs[highs.length - 1] : null;\nconst latestLow = lows.length ? lows[lows.length - 1] : null;\nconst latestVolume = volumes.length ? volumes[volumes.length - 1] : null;\nconst avgVolume20 = calcSMA(volumes, 20);\n\nlet volumeState = 'normal';\nif (latestVolume != null && avgVolume20 != null) {\n  if (latestVolume > avgVolume20 * 1.2) volumeState = 'high';\n  else if (latestVolume < avgVolume20 * 0.8) volumeState = 'low';\n}\n\nconst abovePrice = availableEmas\n  .filter(x => currentPrice != null && x.value > currentPrice)\n  .sort((a, b) => a.value - b.value);\n\nconst belowPrice = availableEmas\n  .filter(x => currentPrice != null && x.value < currentPrice)\n  .sort((a, b) => b.value - a.value);\n\nconst firstResistance = abovePrice[0] || null;\nconst secondResistance = abovePrice[1] || null;\nconst firstSupport = belowPrice[0] || null;\nconst secondSupport = belowPrice[1] || null;\n\n// Yeni sinyaller\nconst goldenCross = ema50 !== null && ema200 !== null ? ema50 > ema200 : false;\nconst deathCross = ema50 !== null && ema200 !== null ? ema50 < ema200 : false;\n\nconst smaGoldenCross = sma50 !== null && sma200 !== null ? sma50 > sma200 : false;\nconst smaDeathCross = sma50 !== null && sma200 !== null ? sma50 < sma200 : false;\n\nconst emaBullCross20_50 = ema20 !== null && ema50 !== null ? ema20 > ema50 : false;\nconst emaBearCross20_50 = ema20 !== null && ema50 !== null ? ema20 < ema50 : false;\n\nreturn {\n  json: {\n    ...prev,\n    candleCount: closes.length,\n    daily_analysis: {\n      currentPrice,\n      ema20,\n      ema50,\n      ema100,\n      ema200,\n      sma50,\n      sma200,\n\n      availableEmaCount: availableEmas.length,\n      priceVsEma,\n      emaStack,\n      overallBias,\n\n      rsi14,\n      rsiState,\n\n      macd: macdObj.macd,\n      macdSignal: macdObj.signal,\n      macdHistogram: macdObj.histogram,\n      macdState,\n\n      bbBasis,\n      bbUpper,\n      bbLower,\n      bollingerState,\n\n      latestHigh,\n      latestLow,\n      latestVolume,\n      avgVolume20,\n      volumeState,\n\n      firstResistanceName: firstResistance?.name || null,\n      firstResistanceValue: firstResistance?.value || null,\n      secondResistanceName: secondResistance?.name || null,\n      secondResistanceValue: secondResistance?.value || null,\n\n      firstSupportName: firstSupport?.name || null,\n      firstSupportValue: firstSupport?.value || null,\n      secondSupportName: secondSupport?.name || null,\n      secondSupportValue: secondSupport?.value || null,\n\n      firstResistanceText: fmtLevel(firstResistance?.value),\n      secondResistanceText: fmtLevel(secondResistance?.value),\n      firstSupportText: fmtLevel(firstSupport?.value),\n      secondSupportText: fmtLevel(secondSupport?.value),\n\n      goldenCross,\n      deathCross,\n      smaGoldenCross,\n      smaDeathCross,\n      emaBullCross20_50,\n      emaBearCross20_50\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -384
+      ],
+      "id": "3d483afa-5fb2-4396-a4d2-83be192fe766",
+      "name": "Calculate Daily EMAs"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $json;\nconst a = j.daily_analysis || {};\nconst h4 = j.h4_analysis || {};\nconst h1 = j.h1_analysis || {};\nconst m15 = j.m15_analysis || {};\nconst m5 = j.m5_analysis || {};\n\n// ======================\n// 🔥 LANGUAGE DETECTION (BOS kaldırıldı)\n// ======================\nconst originalText = String(\n  j.user_query ||\n  j.mention_text ||\n  j.text ||\n  \"\"\n).toLowerCase();\n\nlet detectedLanguage = \"auto\";\n\nif (\n  /ş|ğ|ü|ö|ç|ı/.test(originalText) ||\n  /\\b(nedir|nasıl|neden|kaç|hangi|mi|mı|mu|mü)\\b/.test(originalText)\n) {\n  detectedLanguage = \"tr\";\n}\n\n// ======================\n// HELPERS\n// ======================\nfunction fmt(v, digits = 2) {\n  const n = Number(v);\n  if (!Number.isFinite(n)) return 'N/A';\n  if (Math.abs(n) >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 0 });\n  if (Math.abs(n) >= 1) return n.toLocaleString('en-US', { maximumFractionDigits: digits });\n  return n.toLocaleString('en-US', { maximumFractionDigits: 4 });\n}\n\nfunction tfSummary(label, tf) {\n  if (!tf || Object.keys(tf).length === 0) return `${label}: unavailable`;\n\n  const bias = tf.bias || 'mixed';\n  const rsiState = tf.rsiState || 'neutral';\n  const macdState = tf.macdState || 'neutral';\n  const price = fmt(tf.currentPrice);\n  const rsi = fmt(tf.rsi14, 1);\n\n  const support = tf.firstSupportText || fmt(tf.firstSupportValue);\n  const resistance = tf.firstResistanceText || fmt(tf.firstResistanceValue);\n\n  return `${label}: price ${price}, bias ${bias}, RSI ${rsi} (${rsiState}), MACD ${macdState}, support ${support || 'N/A'}, resistance ${resistance || 'N/A'}.`;\n}\n\n// ======================\n// ASSET\n// ======================\nconst asset = j.asset || 'UNKNOWN';\n\nlet assetContext = \"crypto\";\nif (asset === \"XAU\" || asset === \"XAG\" || asset === \"CL\") {\n  assetContext = \"macro commodity\";\n}\n\n// ======================\n// DAILY CORE\n// ======================\nconst currentPrice = a.currentPrice;\n\nconst priceVsEma = a.priceVsEma || 'mixed';\nconst emaStack = a.emaStack || 'mixed';\n\nconst rsi14 = a.rsi14;\nconst rsiState = a.rsiState || 'neutral';\n\nconst firstResistanceValue = a.firstResistanceValue || null;\nconst firstSupportValue = a.firstSupportValue || null;\n\n// ======================\n// SUMMARIES\n// ======================\nlet trendSummary = 'mixed daily structure';\nif (priceVsEma === 'bullish' && emaStack === 'bullish') {\n  trendSummary = 'strong bullish daily structure';\n} else if (priceVsEma === 'bearish' && emaStack === 'bearish') {\n  trendSummary = 'strong bearish daily structure';\n}\n\nlet levelSummary = 'No clear nearby levels.';\nif (firstResistanceValue && firstSupportValue) {\n  levelSummary = `Resistance near ${fmt(firstResistanceValue)}, support near ${fmt(firstSupportValue)}.`;\n}\n\nlet momentumSummary = 'Momentum is mixed.';\nif (rsiState === 'bullish') momentumSummary = `RSI ${fmt(rsi14,1)} shows bullish momentum.`;\nif (rsiState === 'bearish') momentumSummary = `RSI ${fmt(rsi14,1)} shows weak momentum.`;\nif (rsiState === 'overbought') momentumSummary = `RSI ${fmt(rsi14,1)} is overbought.`;\nif (rsiState === 'oversold') momentumSummary = `RSI ${fmt(rsi14,1)} is oversold.`;\n\n// ======================\n// 🔥 MULTI-TIMEFRAME\n// ======================\nconst dailySummary = `Daily: ${trendSummary}. ${momentumSummary} ${levelSummary}`;\nconst h4Summary = tfSummary(\"4H\", h4);\nconst h1Summary = tfSummary(\"1H\", h1);\nconst m15Summary = tfSummary(\"15M\", m15);\nconst m5Summary = tfSummary(\"5M\", m5);\n\n// ======================\n// 🔥 MTF BIAS (improved)\n// ======================\nlet mtfBias = \"mixed\";\n\nconst biases = [\n  a.overallBias || a.bias,\n  h4.bias,\n  h1.bias,\n  m15.bias,\n  m5.bias\n].filter(Boolean);\n\nconst bullishCount = biases.filter(x => x === \"bullish\").length;\nconst bearishCount = biases.filter(x => x === \"bearish\").length;\n\nif (bullishCount >= 3 && bullishCount > bearishCount) {\n  mtfBias = \"bullish alignment\";\n} else if (bearishCount >= 3 && bearishCount > bullishCount) {\n  mtfBias = \"bearish alignment\";\n} else if (h4.bias === \"bullish\" && (h1.bias === \"bearish\" || m15.bias === \"bearish\")) {\n  mtfBias = \"pullback in bullish structure\";\n} else if (h4.bias === \"bearish\" && (h1.bias === \"bullish\" || m15.bias === \"bullish\")) {\n  mtfBias = \"bounce in bearish structure\";\n}\n\n// ======================\n// FINAL\n// ======================\nreturn {\n  json: {\n    ...j,\n    analysis_prompt_data: {\n      asset,\n      assetContext,\n\n      language: detectedLanguage,\n\n      currentPriceText: fmt(currentPrice),\n\n      trendSummary,\n      momentumSummary,\n      levelSummary,\n\n      dailySummary,\n      h4Summary,\n      h1Summary,\n      m15Summary,\n      m5Summary,\n      mtfBias,\n\n      h4: {\n        price: fmt(h4.currentPrice),\n        bias: h4.bias || \"mixed\",\n        rsi: fmt(h4.rsi14, 1),\n        rsiState: h4.rsiState || \"neutral\",\n        macdState: h4.macdState || \"neutral\",\n        support: h4.firstSupportText || fmt(h4.firstSupportValue),\n        resistance: h4.firstResistanceText || fmt(h4.firstResistanceValue)\n      }\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        -96
+      ],
+      "id": "ce71f2dc-474a-48f7-ab4c-e321dc6a87bb",
+      "name": "Build Analysis Prompt Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Prepare Daily Analysis Input').first().json;\nconst data = $json;\n\nconst closesRaw = data.c || data.data?.c || data.result?.c || [];\nconst closes = closesRaw.map(v => Number(v)).filter(v => Number.isFinite(v));\n\nfunction calcEMA(values, period) {\n  if (!Array.isArray(values) || values.length < period) return null;\n  const k = 2 / (period + 1);\n  let ema = values.slice(0, period).reduce((a, b) => a + b, 0) / period;\n  for (let i = period; i < values.length; i++) {\n    ema = values[i] * k + ema * (1 - k);\n  }\n  return ema;\n}\n\nfunction calcRSI(values, period = 14) {\n  if (!Array.isArray(values) || values.length < period + 1) return null;\n\n  let gains = 0;\n  let losses = 0;\n\n  for (let i = 1; i <= period; i++) {\n    const diff = values[i] - values[i - 1];\n    if (diff >= 0) gains += diff;\n    else losses += Math.abs(diff);\n  }\n\n  let avgGain = gains / period;\n  let avgLoss = losses / period;\n\n  for (let i = period + 1; i < values.length; i++) {\n    const diff = values[i] - values[i - 1];\n    const gain = diff > 0 ? diff : 0;\n    const loss = diff < 0 ? Math.abs(diff) : 0;\n\n    avgGain = ((avgGain * (period - 1)) + gain) / period;\n    avgLoss = ((avgLoss * (period - 1)) + loss) / period;\n  }\n\n  if (avgLoss === 0) return 100;\n  const rs = avgGain / avgLoss;\n  return 100 - (100 / (1 + rs));\n}\n\nfunction calcMACD(values, fast = 12, slow = 26, signalPeriod = 9) {\n  if (!Array.isArray(values) || values.length < slow + signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  function emaSeries(arr, period) {\n    const k = 2 / (period + 1);\n    const out = [];\n    let ema = arr.slice(0, period).reduce((a, b) => a + b, 0) / period;\n    out[period - 1] = ema;\n\n    for (let i = period; i < arr.length; i++) {\n      ema = arr[i] * k + ema * (1 - k);\n      out[i] = ema;\n    }\n    return out;\n  }\n\n  const fastEma = emaSeries(values, fast);\n  const slowEma = emaSeries(values, slow);\n\n  const macdLine = [];\n  for (let i = 0; i < values.length; i++) {\n    if (fastEma[i] != null && slowEma[i] != null) {\n      macdLine[i] = fastEma[i] - slowEma[i];\n    }\n  }\n\n  const macdClean = macdLine.filter(v => v != null);\n  if (macdClean.length < signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  const signalSeriesClean = [];\n  let signal = macdClean.slice(0, signalPeriod).reduce((a, b) => a + b, 0) / signalPeriod;\n  signalSeriesClean[signalPeriod - 1] = signal;\n  const k = 2 / (signalPeriod + 1);\n\n  for (let i = signalPeriod; i < macdClean.length; i++) {\n    signal = macdClean[i] * k + signal * (1 - k);\n    signalSeriesClean[i] = signal;\n  }\n\n  const macd = macdClean[macdClean.length - 1];\n  const signalValue = signalSeriesClean[signalSeriesClean.length - 1];\n  const histogram = macd != null && signalValue != null ? macd - signalValue : null;\n\n  return { macd, signal: signalValue, histogram };\n}\n\nfunction fmtLevel(v) {\n  if (!Number.isFinite(v)) return null;\n  if (v >= 1000) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });\n  if (v >= 1) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });\n  return Number(v).toLocaleString('en-US', { maximumFractionDigits: 4 });\n}\n\nconst currentPrice = closes.length ? closes[closes.length - 1] : null;\nconst ema20 = calcEMA(closes, 20);\nconst ema50 = calcEMA(closes, 50);\nconst rsi14 = calcRSI(closes, 14);\nconst macdObj = calcMACD(closes, 12, 26, 9);\n\nlet bias = 'mixed';\nif (currentPrice !== null && ema20 !== null && ema50 !== null) {\n  if (currentPrice > ema20 && ema20 > ema50) bias = 'bullish';\n  else if (currentPrice < ema20 && ema20 < ema50) bias = 'bearish';\n}\n\nlet rsiState = 'neutral';\nif (rsi14 !== null) {\n  if (rsi14 >= 70) rsiState = 'overbought';\n  else if (rsi14 <= 30) rsiState = 'oversold';\n  else if (rsi14 >= 55) rsiState = 'bullish';\n  else if (rsi14 <= 45) rsiState = 'bearish';\n}\n\nlet macdState = 'neutral';\nif (macdObj.macd != null && macdObj.signal != null) {\n  if (macdObj.macd > macdObj.signal && macdObj.histogram > 0) macdState = 'bullish';\n  else if (macdObj.macd < macdObj.signal && macdObj.histogram < 0) macdState = 'bearish';\n}\n\nconst levels = [\n  { name: 'EMA20', value: ema20 },\n  { name: 'EMA50', value: ema50 }\n].filter(x => x.value !== null);\n\nconst abovePrice = levels\n  .filter(x => currentPrice != null && x.value > currentPrice)\n  .sort((a, b) => a.value - b.value);\n\nconst belowPrice = levels\n  .filter(x => currentPrice != null && x.value < currentPrice)\n  .sort((a, b) => b.value - a.value);\n\nconst firstResistance = abovePrice[0] || null;\nconst secondResistance = abovePrice[1] || null;\nconst firstSupport = belowPrice[0] || null;\nconst secondSupport = belowPrice[1] || null;\n\nreturn {\n  json: {\n    ...prev,\n    h1_analysis: {\n      candleCount: closes.length,\n      currentPrice,\n      ema20,\n      ema50,\n      rsi14,\n      rsiState,\n      macd: macdObj.macd,\n      macdSignal: macdObj.signal,\n      macdHistogram: macdObj.histogram,\n      macdState,\n      bias,\n\n      firstResistanceName: firstResistance?.name || null,\n      firstResistanceValue: firstResistance?.value || null,\n      secondResistanceName: secondResistance?.name || null,\n      secondResistanceValue: secondResistance?.value || null,\n\n      firstSupportName: firstSupport?.name || null,\n      firstSupportValue: firstSupport?.value || null,\n      secondSupportName: secondSupport?.name || null,\n      secondSupportValue: secondSupport?.value || null,\n\n      firstResistanceText: fmtLevel(firstResistance?.value),\n      secondResistanceText: fmtLevel(secondResistance?.value),\n      firstSupportText: fmtLevel(firstSupport?.value),\n      secondSupportText: fmtLevel(secondSupport?.value),\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -192
+      ],
+      "id": "bfc832a5-ea2d-4c30-a5ab-f57ea0ba5a07",
+      "name": "Calculate 1H Metrics"
+    },
+    {
+      "parameters": {
+        "url": "https://perps.standx.com/api/kline/history",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "symbol",
+              "value": "={{$json.symbol}}"
+            },
+            {
+              "name": "resolution",
+              "value": "={{$json.m15_resolution}}"
+            },
+            {
+              "name": "from",
+              "value": "={{$json.m15_from}}"
+            },
+            {
+              "name": "to",
+              "value": "={{$json.m15_to}}"
+            },
+            {
+              "name": "countback",
+              "value": "300"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        176,
+        -16
+      ],
+      "id": "a4e427ca-c6bc-489c-a3f3-55860b91a1f9",
+      "name": "Get 15m Candles"
+    },
+    {
+      "parameters": {
+        "url": "https://perps.standx.com/api/kline/history",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "symbol",
+              "value": "={{$json.symbol}}"
+            },
+            {
+              "name": "resolution",
+              "value": "={{$json.h1_resolution}}"
+            },
+            {
+              "name": "from",
+              "value": "={{$json.h1_from}}"
+            },
+            {
+              "name": "to",
+              "value": "={{$json.h1_to}}"
+            },
+            {
+              "name": "countback",
+              "value": "300"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        176,
+        -192
+      ],
+      "id": "c40445d8-04ff-4dfc-aa76-1aacbde47e9c",
+      "name": "Get 1h Candles"
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Prepare Daily Analysis Input').first().json;\nconst data = $json;\n\nconst closesRaw = data.c || data.data?.c || data.result?.c || [];\nconst closes = closesRaw.map(v => Number(v)).filter(v => Number.isFinite(v));\n\nfunction calcEMA(values, period) {\n  if (!Array.isArray(values) || values.length < period) return null;\n  const k = 2 / (period + 1);\n  let ema = values.slice(0, period).reduce((a, b) => a + b, 0) / period;\n  for (let i = period; i < values.length; i++) {\n    ema = values[i] * k + ema * (1 - k);\n  }\n  return ema;\n}\n\nfunction calcRSI(values, period = 14) {\n  if (!Array.isArray(values) || values.length < period + 1) return null;\n\n  let gains = 0;\n  let losses = 0;\n\n  for (let i = 1; i <= period; i++) {\n    const diff = values[i] - values[i - 1];\n    if (diff >= 0) gains += diff;\n    else losses += Math.abs(diff);\n  }\n\n  let avgGain = gains / period;\n  let avgLoss = losses / period;\n\n  for (let i = period + 1; i < values.length; i++) {\n    const diff = values[i] - values[i - 1];\n    const gain = diff > 0 ? diff : 0;\n    const loss = diff < 0 ? Math.abs(diff) : 0;\n\n    avgGain = ((avgGain * (period - 1)) + gain) / period;\n    avgLoss = ((avgLoss * (period - 1)) + loss) / period;\n  }\n\n  if (avgLoss === 0) return 100;\n  const rs = avgGain / avgLoss;\n  return 100 - (100 / (1 + rs));\n}\n\nfunction calcMACD(values, fast = 12, slow = 26, signalPeriod = 9) {\n  if (!Array.isArray(values) || values.length < slow + signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  function emaSeries(arr, period) {\n    const k = 2 / (period + 1);\n    const out = [];\n    let ema = arr.slice(0, period).reduce((a, b) => a + b, 0) / period;\n    out[period - 1] = ema;\n\n    for (let i = period; i < arr.length; i++) {\n      ema = arr[i] * k + ema * (1 - k);\n      out[i] = ema;\n    }\n    return out;\n  }\n\n  const fastEma = emaSeries(values, fast);\n  const slowEma = emaSeries(values, slow);\n\n  const macdLine = [];\n  for (let i = 0; i < values.length; i++) {\n    if (fastEma[i] != null && slowEma[i] != null) {\n      macdLine[i] = fastEma[i] - slowEma[i];\n    }\n  }\n\n  const macdClean = macdLine.filter(v => v != null);\n  if (macdClean.length < signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  const signalSeriesClean = [];\n  let signal = macdClean.slice(0, signalPeriod).reduce((a, b) => a + b, 0) / signalPeriod;\n  signalSeriesClean[signalPeriod - 1] = signal;\n  const k = 2 / (signalPeriod + 1);\n\n  for (let i = signalPeriod; i < macdClean.length; i++) {\n    signal = macdClean[i] * k + signal * (1 - k);\n    signalSeriesClean[i] = signal;\n  }\n\n  const macd = macdClean[macdClean.length - 1];\n  const signalValue = signalSeriesClean[signalSeriesClean.length - 1];\n  const histogram = macd != null && signalValue != null ? macd - signalValue : null;\n\n  return { macd, signal: signalValue, histogram };\n}\n\nfunction fmtLevel(v) {\n  if (!Number.isFinite(v)) return null;\n  if (v >= 1000) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });\n  if (v >= 1) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });\n  return Number(v).toLocaleString('en-US', { maximumFractionDigits: 4 });\n}\n\nconst currentPrice = closes.length ? closes[closes.length - 1] : null;\nconst ema20 = calcEMA(closes, 20);\nconst ema50 = calcEMA(closes, 50);\nconst rsi14 = calcRSI(closes, 14);\nconst macdObj = calcMACD(closes, 12, 26, 9);\n\nlet bias = 'mixed';\nif (currentPrice !== null && ema20 !== null && ema50 !== null) {\n  if (currentPrice > ema20 && ema20 > ema50) bias = 'bullish';\n  else if (currentPrice < ema20 && ema20 < ema50) bias = 'bearish';\n}\n\nlet rsiState = 'neutral';\nif (rsi14 !== null) {\n  if (rsi14 >= 70) rsiState = 'overbought';\n  else if (rsi14 <= 30) rsiState = 'oversold';\n  else if (rsi14 >= 55) rsiState = 'bullish';\n  else if (rsi14 <= 45) rsiState = 'bearish';\n}\n\nlet macdState = 'neutral';\nif (macdObj.macd != null && macdObj.signal != null) {\n  if (macdObj.macd > macdObj.signal && macdObj.histogram > 0) macdState = 'bullish';\n  else if (macdObj.macd < macdObj.signal && macdObj.histogram < 0) macdState = 'bearish';\n}\n\nconst levels = [\n  { name: 'EMA20', value: ema20 },\n  { name: 'EMA50', value: ema50 }\n].filter(x => x.value !== null);\n\nconst abovePrice = levels\n  .filter(x => currentPrice != null && x.value > currentPrice)\n  .sort((a, b) => a.value - b.value);\n\nconst belowPrice = levels\n  .filter(x => currentPrice != null && x.value < currentPrice)\n  .sort((a, b) => b.value - a.value);\n\nconst firstResistance = abovePrice[0] || null;\nconst secondResistance = abovePrice[1] || null;\nconst firstSupport = belowPrice[0] || null;\nconst secondSupport = belowPrice[1] || null;\n\nreturn {\n  json: {\n    ...prev,\n    m15_analysis: {\n      candleCount: closes.length,\n      currentPrice,\n      ema20,\n      ema50,\n      rsi14,\n      rsiState,\n      macd: macdObj.macd,\n      macdSignal: macdObj.signal,\n      macdHistogram: macdObj.histogram,\n      macdState,\n      bias,\n\n      firstResistanceName: firstResistance?.name || null,\n      firstResistanceValue: firstResistance?.value || null,\n      secondResistanceName: secondResistance?.name || null,\n      secondResistanceValue: secondResistance?.value || null,\n\n      firstSupportName: firstSupport?.name || null,\n      firstSupportValue: firstSupport?.value || null,\n      secondSupportName: secondSupport?.name || null,\n      secondSupportValue: secondSupport?.value || null,\n\n      firstResistanceText: fmtLevel(firstResistance?.value),\n      secondResistanceText: fmtLevel(secondResistance?.value),\n      firstSupportText: fmtLevel(firstSupport?.value),\n      secondSupportText: fmtLevel(secondSupport?.value),\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "0fb2c0bb-7034-4339-988a-715deee6a26c",
+      "name": "Calculate 15m Metrics"
+    },
+    {
+      "parameters": {
+        "jsCode": "const j = $json;\n\nfunction fmt(v, digits = 2) {\n  const n = Number(v);\n  if (!Number.isFinite(n)) return 'N/A';\n  if (Math.abs(n) >= 1000) return n.toLocaleString('en-US', { maximumFractionDigits: 0 });\n  if (Math.abs(n) >= 1) return n.toLocaleString('en-US', { maximumFractionDigits: digits });\n  return n.toLocaleString('en-US', { maximumFractionDigits: 4 });\n}\n\nconst daily = j.analysis_prompt_data || {};\nconst h4 = j.h4_analysis || {};\nconst h1 = j.h1_analysis || {};\nconst m15 = j.m15_analysis || {};\nconst m5 = j.m5_analysis || {};\n\nconst requestedTf = j.requested_timeframe || 'multi';\nconst replySize = j.reply_size || 'medium';\n\nfunction hasData(data) {\n  return data && Object.keys(data).length > 0;\n}\n\nfunction normalizeBias(data, fallback = 'mixed') {\n  return data.bias || data.overallBias || fallback;\n}\n\nfunction buildTfSummary(label, data) {\n  if (!hasData(data)) {\n    return `${label} data missing.`;\n  }\n\n  const bias = normalizeBias(data);\n  const ema20 = data.ema20Text || fmt(data.ema20);\n  const ema50 = data.ema50Text || fmt(data.ema50);\n  const rsi14 = data.rsi14Text || fmt(data.rsi14, 1);\n  const rsiState = data.rsiState || 'neutral';\n  const macdState = data.macdState || 'neutral';\n\n  return `${label}: bias=${bias}, EMA20=${ema20}, EMA50=${ema50}, RSI=${rsi14} (${rsiState}), MACD=${macdState}.`;\n}\n\nfunction buildLevelSummary(label, data) {\n  if (!hasData(data)) return `${label} levels missing.`;\n\n  const res1 = data.firstResistanceText || (data.firstResistanceValue ? fmt(data.firstResistanceValue) : null);\n  const res1n = data.firstResistanceName || 'resistance';\n  const sup1 = data.firstSupportText || (data.firstSupportValue ? fmt(data.firstSupportValue) : null);\n  const sup1n = data.firstSupportName || 'support';\n\n  if (res1 && sup1 && res1 !== 'N/A' && sup1 !== 'N/A') {\n    return `${label}: nearest resistance is ${res1n} around ${res1}, nearest support is ${sup1n} around ${sup1}.`;\n  } else if (res1 && res1 !== 'N/A') {\n    return `${label}: nearest resistance is ${res1n} around ${res1}.`;\n  } else if (sup1 && sup1 !== 'N/A') {\n    return `${label}: nearest support is ${sup1n} around ${sup1}.`;\n  }\n\n  return `${label}: no clear nearby support/resistance.`;\n}\n\nconst dailyBias = normalizeBias(daily, 'neutral');\nconst h4Bias = normalizeBias(h4);\nconst h1Bias = normalizeBias(h1);\nconst m15Bias = normalizeBias(m15);\nconst m5Bias = normalizeBias(m5);\n\n// ======================\n// ALIGNMENT\n// ======================\n\nlet alignmentSummary = 'Timeframes are mixed.';\n\nif (\n  (dailyBias === 'long' || dailyBias === 'bullish') &&\n  h4Bias === 'bullish' &&\n  h1Bias === 'bullish'\n) {\n  alignmentSummary = 'Daily, 4H and 1H are aligned bullish.';\n} else if (\n  (dailyBias === 'short' || dailyBias === 'bearish') &&\n  h4Bias === 'bearish' &&\n  h1Bias === 'bearish'\n) {\n  alignmentSummary = 'Daily, 4H and 1H are aligned bearish.';\n} else if (\n  (dailyBias === 'long' || dailyBias === 'bullish') &&\n  (h4Bias === 'mixed' || h4Bias === 'bearish')\n) {\n  alignmentSummary = 'Daily stays bullish, but 4H is not fully confirming yet.';\n} else if (\n  (dailyBias === 'short' || dailyBias === 'bearish') &&\n  (h4Bias === 'mixed' || h4Bias === 'bullish')\n) {\n  alignmentSummary = 'Daily stays bearish, but 4H is not fully confirming yet.';\n} else if (h4Bias === 'bullish' && h1Bias === 'bullish') {\n  alignmentSummary = '4H and 1H are aligned bullish.';\n} else if (h4Bias === 'bearish' && h1Bias === 'bearish') {\n  alignmentSummary = '4H and 1H are aligned bearish.';\n}\n\nlet shortTermSummary = 'Short-term momentum is mixed.';\nif (m15Bias === 'bullish' && m5Bias === 'bullish') {\n  shortTermSummary = '15m and 5m both show short-term bullish momentum.';\n} else if (m15Bias === 'bearish' && m5Bias === 'bearish') {\n  shortTermSummary = '15m and 5m both show short-term bearish momentum.';\n} else if (m15Bias === 'bullish' && (m5Bias === 'mixed' || m5Bias === 'bearish')) {\n  shortTermSummary = '15m is bouncing, but 5m is not fully aligned yet.';\n} else if (m15Bias === 'bearish' && (m5Bias === 'mixed' || m5Bias === 'bullish')) {\n  shortTermSummary = '15m is weak, but 5m is not fully aligned yet.';\n}\n\n// ======================\n// REQUESTED TF FOCUS\n// ======================\n\nlet requestedTfSummary = 'Multi-timeframe view is active.';\nlet requestedTfLevels = 'Requested timeframe levels unavailable.';\nlet requestedTfBias = 'mixed';\n\nif (requestedTf === '1d') {\n  requestedTfSummary = buildTfSummary('Daily', daily);\n  requestedTfLevels = daily.levelSummary || buildLevelSummary('Daily', daily);\n  requestedTfBias = dailyBias;\n} else if (requestedTf === '4h') {\n  requestedTfSummary = buildTfSummary('4H', h4);\n  requestedTfLevels = buildLevelSummary('4H', h4);\n  requestedTfBias = h4Bias;\n} else if (requestedTf === '1h') {\n  requestedTfSummary = buildTfSummary('1H', h1);\n  requestedTfLevels = buildLevelSummary('1H', h1);\n  requestedTfBias = h1Bias;\n} else if (requestedTf === '15m') {\n  requestedTfSummary = buildTfSummary('15m', m15);\n  requestedTfLevels = buildLevelSummary('15m', m15);\n  requestedTfBias = m15Bias;\n} else if (requestedTf === '5m') {\n  requestedTfSummary = buildTfSummary('5m', m5);\n  requestedTfLevels = buildLevelSummary('5m', m5);\n  requestedTfBias = m5Bias;\n}\n\n// ======================\n// SINGLE / MULTI MODE\n// ======================\n\nlet timeframeMode = 'multi_timeframe';\n\nif (['1d', '1h', '15m', '5m'].includes(requestedTf)) {\n  timeframeMode = 'single_timeframe';\n}\n\n// 4H için özel: 4H öncelikli ama genel yapı da kullanılabilir\nif (requestedTf === '4h') {\n  timeframeMode = 'h4_priority_multi_timeframe';\n}\n\nlet activeTimeframeSummary = '';\nlet allowedTimeframes = '';\n\nif (requestedTf === '1d') {\n  activeTimeframeSummary = `${requestedTfSummary}\\n${requestedTfLevels}`;\n  allowedTimeframes = 'Use ONLY Daily data. Do not blend 4H, 1H, 15m, or 5m.';\n} else if (requestedTf === '1h') {\n  activeTimeframeSummary = `${requestedTfSummary}\\n${requestedTfLevels}`;\n  allowedTimeframes = 'Use ONLY 1H data. Do not blend Daily, 4H, 15m, or 5m.';\n} else if (requestedTf === '15m') {\n  activeTimeframeSummary = `${requestedTfSummary}\\n${requestedTfLevels}`;\n  allowedTimeframes = 'Use ONLY 15m data. Do not blend Daily, 4H, 1H, or 5m.';\n} else if (requestedTf === '5m') {\n  activeTimeframeSummary = `${requestedTfSummary}\\n${requestedTfLevels}`;\n  allowedTimeframes = 'Use ONLY 5m data. Do not blend Daily, 4H, 1H, or 15m.';\n} else if (requestedTf === '4h') {\n  activeTimeframeSummary = [\n    buildTfSummary('4H', h4),\n    buildLevelSummary('4H', h4),\n    '',\n    'Extra context:',\n    buildTfSummary('Daily', daily),\n    buildTfSummary('1H', h1),\n    alignmentSummary\n  ].join('\\n');\n\n  allowedTimeframes = 'User requested 4H. Prioritize 4H structure, but you may use Daily and 1H only as context. Avoid focusing on 15m/5m unless needed.';\n} else {\n  activeTimeframeSummary = [\n    buildTfSummary('Daily', daily),\n    buildTfSummary('4H', h4),\n    buildTfSummary('1H', h1),\n    buildTfSummary('15m', m15),\n    buildTfSummary('5m', m5),\n    alignmentSummary,\n    shortTermSummary\n  ].join('\\n');\n\n  allowedTimeframes = 'Use full multi-timeframe view: Daily, 4H, 1H, 15m, and 5m.';\n}\n\n// ======================\n// OVERALL STANCE\n// ======================\n\nlet overallStance = 'wait';\nlet overallStanceSummary = 'Signals are mixed, so patience makes more sense for now.';\n\nif (\n  (dailyBias === 'long' || dailyBias === 'bullish') &&\n  h4Bias === 'bullish' &&\n  h1Bias === 'bullish'\n) {\n  overallStance = 'long bias';\n  overallStanceSummary = 'Higher timeframe structure supports a long bias, with Daily, 4H and 1H aligned bullish.';\n} else if (\n  (dailyBias === 'short' || dailyBias === 'bearish') &&\n  h4Bias === 'bearish' &&\n  h1Bias === 'bearish'\n) {\n  overallStance = 'short bias';\n  overallStanceSummary = 'Higher timeframe structure supports a short bias, with Daily, 4H and 1H aligned bearish.';\n} else if (m15Bias === 'bullish' && m5Bias === 'bullish' && dailyBias !== 'short') {\n  overallStance = 'scalp long bias';\n  overallStanceSummary = 'Short-term structure is leaning bullish even if higher timeframe confirmation is incomplete.';\n} else if (m15Bias === 'bearish' && m5Bias === 'bearish' && dailyBias !== 'long') {\n  overallStance = 'scalp short bias';\n  overallStanceSummary = 'Short-term structure is leaning bearish even if higher timeframe confirmation is incomplete.';\n}\n\n// Single timeframe stance override\nif (timeframeMode === 'single_timeframe') {\n  if (requestedTfBias === 'bullish' || requestedTfBias === 'long') {\n    overallStance = `${requestedTf} long bias`;\n    overallStanceSummary = `The requested ${requestedTf} timeframe leans bullish.`;\n  } else if (requestedTfBias === 'bearish' || requestedTfBias === 'short') {\n    overallStance = `${requestedTf} short bias`;\n    overallStanceSummary = `The requested ${requestedTf} timeframe leans bearish.`;\n  } else {\n    overallStance = `${requestedTf} wait`;\n    overallStanceSummary = `The requested ${requestedTf} timeframe is mixed, so forcing a direction is not clean.`;\n  }\n}\n\n// ======================\n// DAILY EXTRA CONTEXT\n// ======================\n\nconst trendStrength = daily.trendStrength || 'unknown';\nconst confluenceSummary = daily.confluenceSummary || 'Confluence data unavailable.';\nconst stanceSummary = daily.stanceSummary || 'Directional stance unavailable.';\nconst breakoutSummary = daily.breakoutSummary || 'Breakout risk unavailable.';\nconst volatilitySummary = daily.volatilitySummary || 'Volatility data unavailable.';\nconst rangeLocationSummary = daily.rangeLocationSummary || 'Range location unavailable.';\nconst emaDistanceSummary = daily.emaDistanceSummary || 'EMA distance summary unavailable.';\nconst assetContext = daily.assetContext || 'unknown';\n\n// ======================\n// FOCUS TEXT FOR PROMPT\n// ======================\n\nlet focusSummary = 'Use multi-timeframe view with Daily, 4H, 1H, 15m, and 5m together.';\n\nif (requestedTf === '1d') {\n  focusSummary = 'User specifically requested Daily analysis. Analyze ONLY the Daily timeframe.';\n} else if (requestedTf === '4h') {\n  focusSummary = 'User specifically requested 4H analysis. Prioritize 4H, but use Daily and 1H as context if useful.';\n} else if (requestedTf === '1h') {\n  focusSummary = 'User specifically requested 1H analysis. Analyze ONLY the 1H timeframe.';\n} else if (requestedTf === '15m') {\n  focusSummary = 'User specifically requested 15m analysis. Analyze ONLY the 15m timeframe.';\n} else if (requestedTf === '5m') {\n  focusSummary = 'User specifically requested 5m analysis. Analyze ONLY the 5m timeframe.';\n}\n\n// ======================\n// RETURN\n// ======================\n\nreturn {\n  json: {\n    ...j,\n    multi_timeframe_prompt_data: {\n      requested_timeframe: requestedTf,\n      timeframe_mode: timeframeMode,\n      reply_size: replySize,\n\n      dailyBias,\n      h4Bias,\n      h1Bias,\n      m15Bias,\n      m5Bias,\n      requestedTfBias,\n\n      dailySummary: buildTfSummary('Daily', daily),\n      h4Summary: buildTfSummary('4H', h4),\n      h1Summary: buildTfSummary('1H', h1),\n      m15Summary: buildTfSummary('15m', m15),\n      m5Summary: buildTfSummary('5m', m5),\n\n      dailyLevels: daily.levelSummary || buildLevelSummary('Daily', daily),\n      h4Levels: buildLevelSummary('4H', h4),\n      h1Levels: buildLevelSummary('1H', h1),\n      m15Levels: buildLevelSummary('15m', m15),\n      m5Levels: buildLevelSummary('5m', m5),\n\n      requestedTfSummary,\n      requestedTfLevels,\n\n      activeTimeframeSummary,\n      allowedTimeframes,\n\n      alignmentSummary,\n      shortTermSummary,\n      overallStance,\n      overallStanceSummary,\n\n      trendStrength,\n      confluenceSummary,\n      stanceSummary,\n      breakoutSummary,\n      volatilitySummary,\n      rangeLocationSummary,\n      emaDistanceSummary,\n      assetContext,\n      focusSummary\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        -208
+      ],
+      "id": "03db7044-43d6-4eb1-a417-c6b00d394df3",
+      "name": "Build Multi-Timeframe Prompt Data"
+    },
+    {
+      "parameters": {
+        "url": "https://perps.standx.com/api/kline/history",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "symbol",
+              "value": "={{$json.symbol}}"
+            },
+            {
+              "name": "resolution",
+              "value": "={{$json.daily_resolution}}"
+            },
+            {
+              "name": "from",
+              "value": "={{$json.daily_from}}"
+            },
+            {
+              "name": "to",
+              "value": "={{$json.daily_to}}"
+            },
+            {
+              "name": "countback",
+              "value": "260"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        176,
+        -400
+      ],
+      "id": "fdbe2de9-a417-4b2c-8366-114ef2f0d76e",
+      "name": "Get Daily Candles"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        656,
+        -272
+      ],
+      "id": "445ba775-d2e5-483f-8eb8-b4d6a50d68fc",
+      "name": "Merge Daily + 1H"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        816,
+        -176
+      ],
+      "id": "4c803d41-cf0e-4038-bd29-e0ce05be2c32",
+      "name": "Merge + 15m"
+    },
+    {
+      "parameters": {
+        "url": "https://perps.standx.com/api/kline/history",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "symbol",
+              "value": "={{$json.symbol}}"
+            },
+            {
+              "name": "resolution",
+              "value": "={{$json.m5_resolution}}"
+            },
+            {
+              "name": "from",
+              "value": "={{$json.m5_from}}"
+            },
+            {
+              "name": "to",
+              "value": "={{$json.m5_to}}"
+            },
+            {
+              "name": "countback",
+              "value": "300"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        176,
+        192
+      ],
+      "id": "be43248b-83ed-4b45-a406-9b5c1bde3bf7",
+      "name": "Get 5m Candles"
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Prepare Daily Analysis Input').first().json;\nconst data = $json;\n\nconst closesRaw = data.c || data.data?.c || data.result?.c || [];\nconst closes = closesRaw.map(v => Number(v)).filter(v => Number.isFinite(v));\n\nfunction calcEMA(values, period) {\n  if (!Array.isArray(values) || values.length < period) return null;\n  const k = 2 / (period + 1);\n  let ema = values.slice(0, period).reduce((a, b) => a + b, 0) / period;\n  for (let i = period; i < values.length; i++) {\n    ema = values[i] * k + ema * (1 - k);\n  }\n  return ema;\n}\n\nfunction calcRSI(values, period = 14) {\n  if (!Array.isArray(values) || values.length < period + 1) return null;\n\n  let gains = 0;\n  let losses = 0;\n\n  for (let i = 1; i <= period; i++) {\n    const diff = values[i] - values[i - 1];\n    if (diff >= 0) gains += diff;\n    else losses += Math.abs(diff);\n  }\n\n  let avgGain = gains / period;\n  let avgLoss = losses / period;\n\n  for (let i = period + 1; i < values.length; i++) {\n    const diff = values[i] - values[i - 1];\n    const gain = diff > 0 ? diff : 0;\n    const loss = diff < 0 ? Math.abs(diff) : 0;\n\n    avgGain = ((avgGain * (period - 1)) + gain) / period;\n    avgLoss = ((avgLoss * (period - 1)) + loss) / period;\n  }\n\n  if (avgLoss === 0) return 100;\n  const rs = avgGain / avgLoss;\n  return 100 - (100 / (1 + rs));\n}\n\nfunction calcMACD(values, fast = 12, slow = 26, signalPeriod = 9) {\n  if (!Array.isArray(values) || values.length < slow + signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  function emaSeries(arr, period) {\n    const k = 2 / (period + 1);\n    const out = [];\n    let ema = arr.slice(0, period).reduce((a, b) => a + b, 0) / period;\n    out[period - 1] = ema;\n\n    for (let i = period; i < arr.length; i++) {\n      ema = arr[i] * k + ema * (1 - k);\n      out[i] = ema;\n    }\n    return out;\n  }\n\n  const fastEma = emaSeries(values, fast);\n  const slowEma = emaSeries(values, slow);\n\n  const macdLine = [];\n  for (let i = 0; i < values.length; i++) {\n    if (fastEma[i] != null && slowEma[i] != null) {\n      macdLine[i] = fastEma[i] - slowEma[i];\n    }\n  }\n\n  const macdClean = macdLine.filter(v => v != null);\n  if (macdClean.length < signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  const signalSeriesClean = [];\n  let signal = macdClean.slice(0, signalPeriod).reduce((a, b) => a + b, 0) / signalPeriod;\n  signalSeriesClean[signalPeriod - 1] = signal;\n  const k = 2 / (signalPeriod + 1);\n\n  for (let i = signalPeriod; i < macdClean.length; i++) {\n    signal = macdClean[i] * k + signal * (1 - k);\n    signalSeriesClean[i] = signal;\n  }\n\n  const macd = macdClean[macdClean.length - 1];\n  const signalValue = signalSeriesClean[signalSeriesClean.length - 1];\n  const histogram = macd != null && signalValue != null ? macd - signalValue : null;\n\n  return { macd, signal: signalValue, histogram };\n}\n\nfunction fmtLevel(v) {\n  if (!Number.isFinite(v)) return null;\n  if (v >= 1000) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });\n  if (v >= 1) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });\n  return Number(v).toLocaleString('en-US', { maximumFractionDigits: 4 });\n}\n\nconst currentPrice = closes.length ? closes[closes.length - 1] : null;\nconst ema20 = calcEMA(closes, 20);\nconst ema50 = calcEMA(closes, 50);\nconst rsi14 = calcRSI(closes, 14);\nconst macdObj = calcMACD(closes, 12, 26, 9);\n\nlet bias = 'mixed';\nif (currentPrice !== null && ema20 !== null && ema50 !== null) {\n  if (currentPrice > ema20 && ema20 > ema50) bias = 'bullish';\n  else if (currentPrice < ema20 && ema20 < ema50) bias = 'bearish';\n}\n\nlet rsiState = 'neutral';\nif (rsi14 !== null) {\n  if (rsi14 >= 70) rsiState = 'overbought';\n  else if (rsi14 <= 30) rsiState = 'oversold';\n  else if (rsi14 >= 55) rsiState = 'bullish';\n  else if (rsi14 <= 45) rsiState = 'bearish';\n}\n\nlet macdState = 'neutral';\nif (macdObj.macd != null && macdObj.signal != null) {\n  if (macdObj.macd > macdObj.signal && macdObj.histogram > 0) macdState = 'bullish';\n  else if (macdObj.macd < macdObj.signal && macdObj.histogram < 0) macdState = 'bearish';\n}\n\nconst levels = [\n  { name: 'EMA20', value: ema20 },\n  { name: 'EMA50', value: ema50 }\n].filter(x => x.value !== null);\n\nconst abovePrice = levels\n  .filter(x => currentPrice != null && x.value > currentPrice)\n  .sort((a, b) => a.value - b.value);\n\nconst belowPrice = levels\n  .filter(x => currentPrice != null && x.value < currentPrice)\n  .sort((a, b) => b.value - a.value);\n\nconst firstResistance = abovePrice[0] || null;\nconst secondResistance = abovePrice[1] || null;\nconst firstSupport = belowPrice[0] || null;\nconst secondSupport = belowPrice[1] || null;\n\nreturn {\n  json: {\n    ...prev,\n    m5_analysis: {\n      candleCount: closes.length,\n      currentPrice,\n      ema20,\n      ema50,\n      rsi14,\n      rsiState,\n      macd: macdObj.macd,\n      macdSignal: macdObj.signal,\n      macdHistogram: macdObj.histogram,\n      macdState,\n      bias,\n\n      firstResistanceName: firstResistance?.name || null,\n      firstResistanceValue: firstResistance?.value || null,\n      secondResistanceName: secondResistance?.name || null,\n      secondResistanceValue: secondResistance?.value || null,\n\n      firstSupportName: firstSupport?.name || null,\n      firstSupportValue: firstSupport?.value || null,\n      secondSupportName: secondSupport?.name || null,\n      secondSupportValue: secondSupport?.value || null,\n\n      firstResistanceText: fmtLevel(firstResistance?.value),\n      secondResistanceText: fmtLevel(secondResistance?.value),\n      firstSupportText: fmtLevel(firstSupport?.value),\n      secondSupportText: fmtLevel(secondSupport?.value),\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        464,
+        144
+      ],
+      "id": "67e8266e-00e9-436e-a94b-f5903c2bce51",
+      "name": "Calculate 5m Metrics"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        960,
+        -80
+      ],
+      "id": "ca7b8780-abed-4bba-b30b-1a9b4e929115",
+      "name": "Merge + 5m"
+    },
+    {
+      "parameters": {
+        "url": "https://perps.standx.com/api/kline/history",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "resolution",
+              "value": "={{$json.h4_resolution}}"
+            },
+            {
+              "name": "symbol",
+              "value": "={{$json.symbol}}"
+            },
+            {
+              "name": "from",
+              "value": "={{$json.h4_from}}"
+            },
+            {
+              "name": "to",
+              "value": "={{$json.h4_to}}"
+            },
+            {
+              "name": "countback",
+              "value": "300"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        192,
+        384
+      ],
+      "id": "2306bc03-5668-42ac-99b4-e916b0ad744e",
+      "name": "Get 4h Candles"
+    },
+    {
+      "parameters": {
+        "jsCode": "const prev = $('Prepare Daily Analysis Input').first().json;\nconst data = $json;\n\nconst closesRaw = data.c || data.data?.c || data.result?.c || [];\nconst closes = closesRaw.map(v => Number(v)).filter(v => Number.isFinite(v));\n\nfunction calcEMA(values, period) {\n  if (!Array.isArray(values) || values.length < period) return null;\n  const k = 2 / (period + 1);\n  let ema = values.slice(0, period).reduce((a, b) => a + b, 0) / period;\n  for (let i = period; i < values.length; i++) {\n    ema = values[i] * k + ema * (1 - k);\n  }\n  return ema;\n}\n\nfunction calcRSI(values, period = 14) {\n  if (!Array.isArray(values) || values.length < period + 1) return null;\n\n  let gains = 0;\n  let losses = 0;\n\n  for (let i = 1; i <= period; i++) {\n    const diff = values[i] - values[i - 1];\n    if (diff >= 0) gains += diff;\n    else losses += Math.abs(diff);\n  }\n\n  let avgGain = gains / period;\n  let avgLoss = losses / period;\n\n  for (let i = period + 1; i < values.length; i++) {\n    const diff = values[i] - values[i - 1];\n    const gain = diff > 0 ? diff : 0;\n    const loss = diff < 0 ? Math.abs(diff) : 0;\n\n    avgGain = ((avgGain * (period - 1)) + gain) / period;\n    avgLoss = ((avgLoss * (period - 1)) + loss) / period;\n  }\n\n  if (avgLoss === 0) return 100;\n  const rs = avgGain / avgLoss;\n  return 100 - (100 / (1 + rs));\n}\n\nfunction calcMACD(values, fast = 12, slow = 26, signalPeriod = 9) {\n  if (!Array.isArray(values) || values.length < slow + signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  function emaSeries(arr, period) {\n    const k = 2 / (period + 1);\n    const out = [];\n    let ema = arr.slice(0, period).reduce((a, b) => a + b, 0) / period;\n    out[period - 1] = ema;\n\n    for (let i = period; i < arr.length; i++) {\n      ema = arr[i] * k + ema * (1 - k);\n      out[i] = ema;\n    }\n\n    return out;\n  }\n\n  const fastEma = emaSeries(values, fast);\n  const slowEma = emaSeries(values, slow);\n\n  const macdLine = [];\n  for (let i = 0; i < values.length; i++) {\n    if (fastEma[i] != null && slowEma[i] != null) {\n      macdLine[i] = fastEma[i] - slowEma[i];\n    }\n  }\n\n  const macdClean = macdLine.filter(v => v != null);\n  if (macdClean.length < signalPeriod) {\n    return { macd: null, signal: null, histogram: null };\n  }\n\n  const signalSeriesClean = [];\n  let signal = macdClean.slice(0, signalPeriod).reduce((a, b) => a + b, 0) / signalPeriod;\n  signalSeriesClean[signalPeriod - 1] = signal;\n\n  const k = 2 / (signalPeriod + 1);\n  for (let i = signalPeriod; i < macdClean.length; i++) {\n    signal = macdClean[i] * k + signal * (1 - k);\n    signalSeriesClean[i] = signal;\n  }\n\n  const macd = macdClean[macdClean.length - 1];\n  const signalValue = signalSeriesClean[signalSeriesClean.length - 1];\n  const histogram = macd != null && signalValue != null ? macd - signalValue : null;\n\n  return { macd, signal: signalValue, histogram };\n}\n\nfunction fmtLevel(v) {\n  if (!Number.isFinite(v)) return null;\n  if (v >= 1000) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 0 });\n  if (v >= 1) return Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });\n  return Number(v).toLocaleString('en-US', { maximumFractionDigits: 4 });\n}\n\nconst currentPrice = closes.length ? closes[closes.length - 1] : null;\nconst ema20 = calcEMA(closes, 20);\nconst ema50 = calcEMA(closes, 50);\nconst rsi14 = calcRSI(closes, 14);\nconst macdObj = calcMACD(closes, 12, 26, 9);\n\nlet bias = 'mixed';\nif (currentPrice !== null && ema20 !== null && ema50 !== null) {\n  if (currentPrice > ema20 && ema20 > ema50) bias = 'bullish';\n  else if (currentPrice < ema20 && ema20 < ema50) bias = 'bearish';\n}\n\nlet rsiState = 'neutral';\nif (rsi14 !== null) {\n  if (rsi14 >= 70) rsiState = 'overbought';\n  else if (rsi14 <= 30) rsiState = 'oversold';\n  else if (rsi14 >= 55) rsiState = 'bullish';\n  else if (rsi14 <= 45) rsiState = 'bearish';\n}\n\nlet macdState = 'neutral';\nif (macdObj.macd != null && macdObj.signal != null) {\n  if (macdObj.macd > macdObj.signal && macdObj.histogram > 0) macdState = 'bullish';\n  else if (macdObj.macd < macdObj.signal && macdObj.histogram < 0) macdState = 'bearish';\n}\n\nconst levels = [\n  { name: 'EMA20', value: ema20 },\n  { name: 'EMA50', value: ema50 }\n].filter(x => x.value !== null);\n\nconst abovePrice = levels\n  .filter(x => currentPrice != null && x.value > currentPrice)\n  .sort((a, b) => a.value - b.value);\n\nconst belowPrice = levels\n  .filter(x => currentPrice != null && x.value < currentPrice)\n  .sort((a, b) => b.value - a.value);\n\nconst firstResistance = abovePrice[0] || null;\nconst secondResistance = abovePrice[1] || null;\nconst firstSupport = belowPrice[0] || null;\nconst secondSupport = belowPrice[1] || null;\n\nreturn {\n  json: {\n    ...prev,\n    h4_analysis: {\n      candleCount: closes.length,\n      currentPrice,\n      ema20,\n      ema50,\n      rsi14,\n      rsiState,\n      macd: macdObj.macd,\n      macdSignal: macdObj.signal,\n      macdHistogram: macdObj.histogram,\n      macdState,\n      bias,\n\n      firstResistanceName: firstResistance?.name || null,\n      firstResistanceValue: firstResistance?.value || null,\n      secondResistanceName: secondResistance?.name || null,\n      secondResistanceValue: secondResistance?.value || null,\n\n      firstSupportName: firstSupport?.name || null,\n      firstSupportValue: firstSupport?.value || null,\n      secondSupportName: secondSupport?.name || null,\n      secondSupportValue: secondSupport?.value || null,\n\n      firstResistanceText: fmtLevel(firstResistance?.value),\n      secondResistanceText: fmtLevel(secondResistance?.value),\n      firstSupportText: fmtLevel(firstSupport?.value),\n      secondSupportText: fmtLevel(secondSupport?.value),\n    }\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        320
+      ],
+      "id": "b215f119-54a1-41df-a01e-4e46720f5892",
+      "name": "Calculate 4H Metrics"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1136,
+        64
+      ],
+      "id": "f33df4f5-f339-4a3c-a104-947e7133fc45",
+      "name": "Merge + 4H"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Prepare Daily Analysis Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Analysis Reply": {
+      "main": [
+        []
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Compose Analysis Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Daily Analysis Input": {
+      "main": [
+        [
+          {
+            "node": "Get Daily Candles",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get 5m Candles",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get 1h Candles",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get 15m Candles",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get 4h Candles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate Daily EMAs": {
+      "main": [
+        [
+          {
+            "node": "Merge Daily + 1H",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Analysis Prompt Data": {
+      "main": [
+        [
+          {
+            "node": "Build Multi-Timeframe Prompt Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate 1H Metrics": {
+      "main": [
+        [
+          {
+            "node": "Merge Daily + 1H",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Get 1h Candles": {
+      "main": [
+        [
+          {
+            "node": "Calculate 1H Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get 15m Candles": {
+      "main": [
+        [
+          {
+            "node": "Calculate 15m Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate 15m Metrics": {
+      "main": [
+        [
+          {
+            "node": "Merge + 15m",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Build Multi-Timeframe Prompt Data": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Daily Candles": {
+      "main": [
+        [
+          {
+            "node": "Calculate Daily EMAs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Daily + 1H": {
+      "main": [
+        [
+          {
+            "node": "Merge + 15m",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge + 15m": {
+      "main": [
+        [
+          {
+            "node": "Merge + 5m",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get 5m Candles": {
+      "main": [
+        [
+          {
+            "node": "Calculate 5m Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate 5m Metrics": {
+      "main": [
+        [
+          {
+            "node": "Merge + 5m",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge + 5m": {
+      "main": [
+        [
+          {
+            "node": "Merge + 4H",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get 4h Candles": {
+      "main": [
+        [
+          {
+            "node": "Calculate 4H Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate 4H Metrics": {
+      "main": [
+        [
+          {
+            "node": "Merge + 4H",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge + 4H": {
+      "main": [
+        [
+          {
+            "node": "Build Analysis Prompt Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0b57e891-dbbd-4237-ba42-c4a66ef31787",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45e9bae7d0777e24ca27060da82dd369d91e3465c8a6277ed96afe2f282d81ee"
+  },
+  "id": "lMrx2XUJhhwJynag",
+  "tags": []
+}

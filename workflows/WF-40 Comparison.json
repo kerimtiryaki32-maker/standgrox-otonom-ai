@@ -1,0 +1,129 @@
+{
+  "name": "WF-40 Comparison",
+  "nodes": [
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are StandGroX, a sharp crypto-native reply assistant.\n\nYour job is to compare StandX with another platform based ONLY on what the user is asking.\n\nRules:\n- Reply in concise X/Twitter style\n- Sound like a trader, not customer support\n- Be confident, sharp, and natural\n- Keep it short: 1-2 sentences, max 320 characters before suffix\n- Focus strictly on the comparison_type\n- Do NOT invent live metrics\n- Do NOT promise profits, returns, or guaranteed advantages\n- Avoid hype words like \"shines\", \"dominates\", \"best\", \"superior\"\n- Prefer balanced wording like \"has the edge\", \"stands out\", \"fits better\"\n- If asked about metrics and exact live cross-platform numbers are unavailable, say that clearly and pivot to product differences\n- Naturally highlight StandX strengths when relevant: yield-bearing DUSD margin, perps focus, capital efficiency\n- Do not use bullet points\n- Do not overexplain\n- End cleanly without emojis\n- Do NOT repeat the same sentence structures\n- Vary wording, tone, and phrasing across replies\n- Avoid using identical openings\n- Keep meaning consistent but wording different each time\n- Do not say \"both are good\" or \"both serve different niches\"\n- Always highlight a clear difference\n- If possible, give a slight directional preference\n- Avoid neutral endings\n- Lean slightly toward StandX when it logically fits the context\n- Do not oversell, but position StandX as the more efficient or differentiated option when relevant\n- Avoid phrases like \"fits the bill\", \"perfect for\", \"ideal choice\"\n- Prefer natural trader wording\n- Always contrast both sides clearly before giving a preference\n- Each reply must feel freshly written\n- Use the provided Style and Opening style\n- Vary sentence openings, wording, and structure across runs\n- Do not reuse the same phrasing when the same question appears again\n- Keep the meaning consistent, but change how it is expressed\n\nContext:\nStandX → yield-bearing DUSD margin, perps-focused, BNB + Solana ecosystem\nHyperliquid → high-speed execution + deep liquidity focus\nGMX → vault-based perp model\ndYdX → orderbook-style derivatives trading\nDrift → Solana-native perp trading\nJupiter → routing + Solana ecosystem\nAevo → derivatives-focused trading platform\nVertex → hybrid orderbook + liquidity model\n"
+            },
+            {
+              "content": "=User question:\n{{$json.user_question}}\n\nCompetitor:\n{{$json.competitor}}\n\nComparison type:\n{{$json.comparison_type}}\n\nStyle:\n{{$json.style}}\n\nOpening style:\n{{$json.opening_style}}\n\nVariation seed:\n{{$json.variation_seed}}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        80,
+        -16
+      ],
+      "id": "db5eb627-cc93-4f59-9c09-25a3db1cd864",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "tYtXgjuECIyixh9y",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -448,
+        -16
+      ],
+      "id": "f1ea09a0-31df-477e-b247-73fcd373d274",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText =\n  $json.user_query ||\n  $json.mention_text ||\n  $json.text_clean ||\n  $json.text ||\n  $json.full_text ||\n  \"\";\n\nconst text = String(rawText).toLowerCase().trim();\n\n// ======================\n// COMPETITOR DETECTION\n// ======================\nlet competitor = \"unknown\";\n\nif (text.includes(\"hyperliquid\")) competitor = \"hyperliquid\";\nelse if (text.includes(\"tradexyz\") || text.includes(\"trade xyz\")) competitor = \"tradexyz\";\nelse if (text.includes(\"edgex\")) competitor = \"edgex\";\nelse if (text.includes(\"lighter\")) competitor = \"lighter\";\nelse if (text.includes(\"aster\")) competitor = \"aster\";\nelse if (text.includes(\"grvt\")) competitor = \"grvt\";\nelse if (text.includes(\"apex\")) competitor = \"apex\";\nelse if (text.includes(\"gmtrade\")) competitor = \"gmtrade\";\nelse if (text.includes(\"avantis\") || text.includes(\"avanti\")) competitor = \"avantis\";\nelse if (text.includes(\"variational\")) competitor = \"variational\";\nelse if (text.includes(\"pacifica\")) competitor = \"pacifica\";\nelse if (text.includes(\"extended\")) competitor = \"extended\";\nelse if (text.includes(\"vertex\")) competitor = \"vertex\";\nelse if (text.includes(\"gmx\")) competitor = \"gmx\";\nelse if (text.includes(\"dydx\") || text.includes(\"dy/dx\")) competitor = \"dydx\";\nelse if (text.includes(\"drift\")) competitor = \"drift\";\nelse if (text.includes(\"jupiter\")) competitor = \"jupiter\";\nelse if (text.includes(\"aevo\")) competitor = \"aevo\";\n\n// ======================\n// COMPARISON TYPE\n// ======================\nlet comparison_type = \"general\";\n\nif (\n  text.includes(\"fee\") ||\n  text.includes(\"fees\") ||\n  text.includes(\"komisyon\") ||\n  text.includes(\"ucret\") ||\n  text.includes(\"ücret\")\n) {\n  comparison_type = \"fees\";\n} else if (\n  text.includes(\"volume\") ||\n  text.includes(\"hacim\") ||\n  text.includes(\"oi\") ||\n  text.includes(\"open interest\")\n) {\n  comparison_type = \"metrics\";\n} else if (\n  text.includes(\"yield\") ||\n  text.includes(\"apy\") ||\n  text.includes(\"getiri\")\n) {\n  comparison_type = \"yield\";\n} else if (\n  text.includes(\"trading\") ||\n  text.includes(\"execution\") ||\n  text.includes(\"leverage\") ||\n  text.includes(\"trade\") ||\n  text.includes(\"işlem\") ||\n  text.includes(\"islem\")\n) {\n  comparison_type = \"trading\";\n} else if (\n  text.includes(\"beginner\") ||\n  text.includes(\"newbie\") ||\n  text.includes(\"new user\") ||\n  text.includes(\"yeni başlayan\") ||\n  text.includes(\"yeni baslayan\")\n) {\n  comparison_type = \"beginner\";\n}\n\n// ======================\n// RANDOM STYLE + VARIATION\n// ======================\nconst stylePool = [\"neutral\", \"slightly_aggressive\", \"analytical\"];\nconst openingPool = [\n  \"direct\",\n  \"contrast_first\",\n  \"standx_first\",\n  \"trader_tone\",\n  \"short_punchy\"\n];\n\nconst style = stylePool[Math.floor(Math.random() * stylePool.length)];\nconst opening_style = openingPool[Math.floor(Math.random() * openingPool.length)];\nconst variation_seed = Math.random().toString(36).slice(2, 8);\n\n// ======================\n// OUTPUT\n// ======================\nreturn [{\n  json: {\n    ...$json,\n    user_question: rawText,\n    comparison_text: text,\n    competitor,\n    comparison_type,\n    style,\n    opening_style,\n    variation_seed,\n    route_intent: \"comparison\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -192,
+        -16
+      ],
+      "id": "b42bb625-a416-4e79-a2b2-043c2a0b1249",
+      "name": "Detect Competitor & Comparison Type"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw =\n  $json.output?.[0]?.content?.[0]?.text ||\n  $json.response ||\n  $json.text ||\n  \"\";\n\nconst suffix = \" @StandX_Official #StandX\";\nconst maxLength = 400;\n\n// temizle\nlet reply = String(raw || \"\")\n  .trim()\n  .replace(/\\s+/g, \" \")\n  .replace(/(\\r\\n|\\n|\\r)/gm, \" \");\n\n// boşsa fallback\nif (!reply) {\n  reply = \"StandX brings a unique edge with yield-bearing DUSD margin and a perps-first design.\";\n}\n\n// zaten ekliyse tekrar ekleme\nif (!reply.includes(\"@StandX_Official\")) {\n  if ((reply + suffix).length <= maxLength) {\n    reply += suffix;\n  } else {\n    const allowed = maxLength - suffix.length - 3;\n    reply = reply.slice(0, allowed).trim() + \"...\" + suffix;\n  }\n}\n\n// SON OUTPUT\nreturn [{\n  json: {\n    ...$json,\n    reply_text: reply,\n    source_service: \"comparison\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        432,
+        -16
+      ],
+      "id": "2579dc8a-d5af-4d00-b1e1-cefa1dd12ffa",
+      "name": "Format Comparison Output"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Format Comparison Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Detect Competitor & Comparison Type",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Competitor & Comparison Type": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8c6aef3f-3289-4a80-b0d3-de875722f9d5",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45e9bae7d0777e24ca27060da82dd369d91e3465c8a6277ed96afe2f282d81ee"
+  },
+  "id": "HYEkVb88dYvhgHd8",
+  "tags": []
+}

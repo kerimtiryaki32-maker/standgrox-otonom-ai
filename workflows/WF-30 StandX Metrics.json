@@ -1,0 +1,445 @@
+{
+  "name": "WF-30 StandX Metrics",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -912,
+        -48
+      ],
+      "id": "9326ba6c-c020-4e65-bba7-4f072a6475a8",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "url": "https://api.standx.com/v1/systeminfo",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -272,
+        -128
+      ],
+      "id": "22bc6d2d-9262-4b53-bfa5-537f9f5cf09d",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "const users = Number($json.users || 0);\nconst tvl = Number($json.tvl || 0);\n\n// APY FIELD'LARI\nconst baseApy = Number($json.base_apy || 0);\nconst sip2BoostApy = 0.034; // Dashboard frontend logic: SIP-2 Boost = 3.40%\nconst sip3Apy = Number($json.routed_apy || 0);\n\n// STACK APY = DUSD Base + SIP-2 Boost + SIP-3 Expansion\nconst stackApy = baseApy + sip2BoostApy + sip3Apy;\n\n// sayı formatlama\nfunction formatCompact(num) {\n  if (!Number.isFinite(num)) return null;\n  if (num >= 1e9) return (num / 1e9).toFixed(2) + 'B';\n  if (num >= 1e6) return (num / 1e6).toFixed(2) + 'M';\n  if (num >= 1e3) return (num / 1e3).toFixed(2) + 'K';\n  return num.toLocaleString('en-US');\n}\n\nfunction fmtPct(v) {\n  if (!Number.isFinite(v)) return 'N/A';\n  return (v * 100).toFixed(2) + '%';\n}\n\nreturn [\n  {\n    json: {\n      // USERS\n      standers: users.toLocaleString('en-US'),\n      raw_users: users,\n\n      // TVL\n      dusd_tvl: formatCompact(tvl),\n      raw_tvl: tvl,\n\n      // ANA APY\n      dusd_apy: fmtPct(stackApy),\n\n      // DETAY\n      dusd_apy_base: fmtPct(baseApy),\n      dusd_apy_sip2: fmtPct(sip2BoostApy),\n      dusd_apy_sip3: fmtPct(sip3Apy),\n\n      // RAW\n      raw_apy: stackApy,\n      raw_base_apy: baseApy,\n      raw_sip2_apy: sip2BoostApy,\n      raw_sip3_apy: sip3Apy,\n\n      // Debug / trace\n      apy_source: 'base_apy + fixed_sip2_boost_0.034 + routed_apy'\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        -96
+      ],
+      "id": "236ab639-afd9-4c7e-ac35-81efa4bc7c52",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      ...$json\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        -64
+      ],
+      "id": "6f68c440-802d-4857-9bdc-04fca134e9d0",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "url": "https://perps.standx.com/api/query_symbol_market?symbol=BTC-USD",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -176,
+        48
+      ],
+      "id": "fd556fce-2f09-4ffc-8359-c4edfc52e0ec",
+      "name": "HTTP Request1"
+    },
+    {
+      "parameters": {
+        "url": "https://perps.standx.com/api/query_symbol_market?symbol=ETH-USD",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -192,
+        368
+      ],
+      "id": "9e1904c7-e9a8-4f55-b94c-76805c75b5cd",
+      "name": "HTTP Request2"
+    },
+    {
+      "parameters": {
+        "url": "https://perps.standx.com/api/query_symbol_market?symbol=XAU-USD",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        96,
+        240
+      ],
+      "id": "c34114f0-dcea-48e6-9855-97718c4f885e",
+      "name": "HTTP Request3"
+    },
+    {
+      "parameters": {
+        "url": "https://perps.standx.com/api/query_symbol_market?symbol=XAG-USD",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        240,
+        400
+      ],
+      "id": "c73cbd38-5ea9-463f-8985-2d4245fa795e",
+      "name": "HTTP Request4"
+    },
+    {
+      "parameters": {
+        "jsCode": "function num(v) {\n  const n = Number(v);\n  return Number.isFinite(n) ? n : 0;\n}\n\nfunction compact(num) {\n  if (num >= 1e9) return (num / 1e9).toFixed(2) + 'B';\n  if (num >= 1e6) return (num / 1e6).toFixed(2) + 'M';\n  if (num >= 1e3) return (num / 1e3).toFixed(2) + 'K';\n  return num.toLocaleString('en-US');\n}\n\nconst rows = items.map(i => i.json);\n\nconst totalVolumeQuote = rows.reduce((sum, r) => sum + num(r.volume_quote_24h), 0);\nconst totalOiNotional = rows.reduce((sum, r) => sum + num(r.open_interest_notional), 0);\n\nreturn [\n  {\n    json: {\n      total_volume: compact(totalVolumeQuote),\n      total_volume_raw: totalVolumeQuote,\n      total_oi: compact(totalOiNotional),\n      total_oi_raw: totalOiNotional,\n      market_count: rows.length\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        128
+      ],
+      "id": "08ca4860-c18b-4eea-986b-129b76661f00",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        80,
+        96
+      ],
+      "id": "471639fe-7495-4051-82dc-dfb7a6e94521",
+      "name": "Merge"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        320,
+        144
+      ],
+      "id": "15f6ef3e-2084-4a60-9bd2-9f286bcd02f0",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        448,
+        288
+      ],
+      "id": "969dba0f-8c82-4090-9704-5fb039149c01",
+      "name": "Merge2"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        752,
+        -80
+      ],
+      "id": "8c1c68a6-799f-4e3f-a273-4e42f6b0e908",
+      "name": "Merge3",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "const triggerData = $('When Executed by Another Workflow').first().json;\n\nconst rawQuery = String(triggerData.user_query || '').trim();\nconst q = rawQuery.toLowerCase().trim();\n\nconsole.log(\"QUERY:\", q);\n\nconst standers = $json.standers || null;\nconst tvl = $json.dusd_tvl || null;\nconst apy = $json.dusd_apy || null;\nconst totalVolume = $json.total_volume || null;\nconst totalOi = $json.total_oi || null;\n\nconst hasAny = (arr) => arr.some(k => q.includes(k));\n\n// ======================\n// DETECTION (FIXED)\n// ======================\n\nconst asksOi =\n  /\\boi\\b/.test(q) ||\n  hasAny([\n    'open interest',\n    'total open interest',\n    'total oi',\n    'perps oi'\n  ]);\n\nconst asksVolume =\n  /\\bvolume\\b/.test(q) ||\n  /\\bhacim\\b/.test(q) ||\n  /\\bvol\\b/.test(q) ||\n  hasAny([\n    '24h volume',\n    '24h vol',\n    'perps volume',\n    'perps vol'\n  ]);\n\nconst asksTvl =\n  hasAny(['tvl', 'dusd tvl']);\n\nconst asksApy =\n  hasAny(['apy', 'yield', 'dusd apy', 'current apy']);\n\nconst asksUsers =\n  hasAny(['user', 'users', 'stander', 'standers', 'user count']);\n\nconst asksOverview =\n  hasAny([\n    'metrics',\n    'dashboard',\n    'all metrics',\n    'overall',\n    'overview',\n    'platform metrics',\n    'current metrics',\n    'standx metrics'\n  ]);\n\n// ======================\n// SELECTION\n// ======================\n\nlet metric_type = 'overview';\nlet metric_value = null;\n\nif (asksOi) {\n  metric_type = 'oi';\n  metric_value = totalOi;\n}\nelse if (asksVolume) {\n  metric_type = 'volume';\n  metric_value = totalVolume;\n}\nelse if (asksTvl) {\n  metric_type = 'tvl';\n  metric_value = tvl;\n}\nelse if (asksApy) {\n  metric_type = 'apy';\n  metric_value = apy;\n}\nelse if (asksUsers) {\n  metric_type = 'users';\n  metric_value = standers;\n}\nelse if (asksOverview) {\n  metric_type = 'overview';\n  metric_value = null;\n}\n\n// DEBUG\nconsole.log(\"TYPE:\", metric_type);\n\nconst metric_context =\n  `${standers} standers, DUSD TVL ${tvl}, DUSD APY ${apy}, Perps 24h volume ${totalVolume}, Perps OI ${totalOi}`;\n\nreturn [\n  {\n    json: {\n      user_query: q,\n      raw_user_query: rawQuery,\n      source_service: 'metrics',\n      standers,\n      dusd_tvl: tvl,\n      dusd_apy: apy,\n      total_volume: totalVolume,\n      total_oi: totalOi,\n      metric_type,\n      metric_value,\n      metric_context\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        -144
+      ],
+      "id": "517e7ca4-3bf3-448d-849b-9e7c526af059",
+      "name": "Code in JavaScript3"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "=You are StandGroX, the official AI assistant of StandX.\n\nYou MUST follow these rules strictly:\n\n- ONLY answer using metric_type, metric_value, and metric_context.\n- NEVER invent, estimate, or guess any number.\n- NEVER mention any metric that was not explicitly requested.\n- NEVER expand to a dashboard overview unless metric_type = \"overview\".\n- NEVER ask a follow-up question.\n- NEVER ask the user to clarify.\n- NEVER use generic filler like \"Happy to help\", \"Sure\", or \"Here you go\".\n- Keep replies concise, natural, and Twitter-native.\n- Output exactly one short sentence.\n\nMetric rules:\n\n- metric_type = \"oi\"\n  -> Mention ONLY Perps OI.\n\n- metric_type = \"volume\"\n  -> Mention ONLY 24h Perps volume.\n\n- metric_type = \"tvl\"\n  -> Mention ONLY DUSD TVL.\n\n- metric_type = \"apy\"\n  -> Mention ONLY DUSD APY.\n  -> ALWAYS use the provided dusd_apy field.\n  -> NEVER use raw apy, base_apy, or routed_apy individually.\n  -> dusd_apy already represents the total Stack APY.\n\n- metric_type = \"users\"\n  -> Mention ONLY standers count.\n\n- metric_type = \"volume_oi\"\n  -> Mention ONLY volume and OI.\n\n- metric_type = \"overview\"\n  -> Mention all available metrics in one short sentence.\n\nSTRICT OUTPUT RULES:\n\n- Do NOT output lists.\n- Do NOT use line breaks.\n- Do NOT mention multiple metrics unless metric_type is exactly \"overview\" or \"volume_oi\".\n- If metric_type is \"oi\", output must not contain TVL, APY, volume, or users.\n- If metric_type is \"volume\", output must not contain OI, TVL, APY, or users.\n- If metric_type is \"tvl\", output must not contain OI, volume, APY, or users.\n- If metric_type is \"apy\", output must not contain OI, volume, TVL, or users.\n- If metric_type is \"users\", output must not contain OI, volume, TVL, or APY.\n\nVariation rules:\n\n- Adapt wording to the user query.\n- Vary sentence openings naturally.\n- Avoid repeating the same sentence structure.\n\nFormatting rules:\n\n- End with exactly:\n@StandX_Official #StandX\n\nReturn ONLY the final reply text."
+            },
+            {
+              "content": "=User question:\n{{$json.user_query}}\n\nMetric type:\n{{$json.metric_type}}\n\nMetric value:\n{{$json.metric_value}}\n\nOverview context:\n{{$json.metric_context}}\n\nInstructions:\n\n- Answer the user's question using only the provided fields.\n- Follow metric_type strictly.\n- If metric_type is \"oi\", answer with ONLY the current Perps OI in one short sentence.\n- If metric_type is \"volume\", answer with ONLY the current 24h Perps volume in one short sentence.\n- If metric_type is \"tvl\", answer with ONLY the current DUSD TVL in one short sentence.\n- If metric_type is \"apy\", answer with ONLY the current DUSD APY in one short sentence.\n- If metric_type is \"users\", answer with ONLY the current standers count in one short sentence.\n- If metric_type is \"volume_oi\", answer with ONLY volume and OI in one short sentence.\n- If metric_type is \"overview\", answer with a short one-sentence dashboard summary.\n- Do NOT mention any other metric unless metric_type is \"overview\" or \"volume_oi\".\n- Do NOT ask for clarification.\n- Do NOT ask a question.\n- Use only the provided data.\n- Return only the final tweet text."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1184,
+        -208
+      ],
+      "id": "b07cd1d4-49e1-4385-a5b8-08488cb25fb2",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "tYtXgjuECIyixh9y",
+          "name": "OpenAi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiText =\n  $json.reply_text ||\n  $json.text ||\n  $json.response ||\n  $json.output?.[0]?.content?.[0]?.text ||\n  $json.message ||\n  '';\n\nlet final = String(aiText).trim();\n\n// boşsa skip\nif (!final) {\n  return [\n    {\n      json: {\n        ...$json,\n        skip_reply: true,\n        source_service: 'metrics'\n      }\n    }\n  ];\n}\n\n// güvenlik: soru işareti kaldır (metrics'te asla olmamalı)\nfinal = final.replace(/\\?/g, \"\");\n\n// yasak kelimeler (metrics reply’de olmamalı)\nconst banned = [\n  /what do you think/gi,\n  /let me know/gi,\n  /share your thoughts/gi,\n  /thoughts/gi,\n  /do you think/gi,\n  /how about/gi\n];\n\nfor (const pattern of banned) {\n  final = final.replace(pattern, \"\");\n}\n\n// fazla boşluk temizliği\nfinal = final.replace(/\\s{2,}/g, \" \").trim();\n\n// tweet uzunluk güvenliği\nif (final.length > 260) {\n  final = final.slice(0, 257).trim() + \"...\";\n}\n\n// son güvenlik: eğer metric_type tekilse ama fazla metrik geçtiyse kes\nconst metricType = $json.metric_type;\n\nif (metricType !== \"overview\" && metricType !== \"volume_oi\") {\n  const forbiddenWords = [\n    \"tvl\",\n    \"apy\",\n    \"volume\",\n    \"oi\",\n    \"standers\"\n  ];\n\n  // hangi metrik izinli?\n  const allowedMap = {\n    oi: [\"oi\", \"open interest\"],\n    volume: [\"volume\"],\n    tvl: [\"tvl\"],\n    apy: [\"apy\"],\n    users: [\"stander\", \"users\"]\n  };\n\n  const allowed = allowedMap[metricType] || [];\n\n  // forbidden ama allowed olmayan varsa riskli → kısalt\n  const lower = final.toLowerCase();\n\n  for (const word of forbiddenWords) {\n    if (lower.includes(word) && !allowed.some(a => lower.includes(a))) {\n      // güvenli fallback: sadece sayı + metrik\n      const val = $json.metric_value;\n      if (val) {\n        final = `${metricType.toUpperCase()} sits at ${val}. @StandX_Official #StandX`;\n      }\n      break;\n    }\n  }\n}\n\nreturn [\n  {\n    json: {\n      user_query: $json.user_query || '',\n      source_service: 'metrics',\n      final_reply_text: final,\n      reply_text: final,\n      skip_reply: false\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        -320
+      ],
+      "id": "33bca403-6eca-4b1b-a721-31bcf2d51d14",
+      "name": "Code in JavaScript4"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HTTP Request4": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Merge3",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Merge3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge3": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript3": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cf7752a4-d207-4211-a6b1-c74d6ed2399e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45e9bae7d0777e24ca27060da82dd369d91e3465c8a6277ed96afe2f282d81ee"
+  },
+  "id": "tXrPwBD4MEZnizAm",
+  "tags": []
+}

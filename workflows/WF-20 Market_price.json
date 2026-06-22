@@ -1,0 +1,265 @@
+{
+  "name": "WF-20 Market_price",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "passthrough"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -352,
+        -16
+      ],
+      "id": "70a037e1-9343-4ad7-ba5c-09cd182b22dd",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $json || {};\n\nconst aiReply =\n  item.output ||\n  item.response ||\n  item.text ||\n  item.message ||\n  item.content ||\n  \"Market data unavailable.\";\n\nreturn {\n  json: {\n    text: aiReply,\n    reply_id:\n      item.reply_id ||\n      item.conversation_id ||\n      item.tweet_id ||\n      null,\n\n    source_service: \"standx_market\"\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1792,
+        0
+      ],
+      "id": "f77264e0-7299-4e8e-b79f-0d4e1cc4b2ea",
+      "name": "Compose StandX Market Reply"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $json || {};\n\nconst text = String(\n  item.user_query ||\n  item.tweet_text ||\n  item.text_clean ||\n  item.text ||\n  item.full_text ||\n  item.question ||\n  item.query ||\n  \"\"\n).toLowerCase().trim();\n\nlet assets = [];\n\nif (text.includes(\"btc\") || text.includes(\"bitcoin\")) {\n  assets.push({ symbol: \"BTC-USD\", asset: \"BTC\" });\n}\n\nif (text.includes(\"eth\") || text.includes(\"ethereum\") || text.includes(\"etherium\")) {\n  assets.push({ symbol: \"ETH-USD\", asset: \"ETH\" });\n}\n\nif (text.includes(\"xau\") || text.includes(\"gold\") || text.includes(\"altın\") || text.includes(\"altin\")) {\n  assets.push({ symbol: \"XAU-USD\", asset: \"XAU\" });\n}\n\nif (text.includes(\"xag\") || text.includes(\"silver\") || text.includes(\"gümüş\") || text.includes(\"gumus\")) {\n  assets.push({ symbol: \"XAG-USD\", asset: \"XAG\" });\n}\n\nconst hasStandaloneCl =\n  text === \"cl\" ||\n  text.startsWith(\"cl \") ||\n  text.endsWith(\" cl\") ||\n  text.includes(\" cl \");\n\nif (\n  hasStandaloneCl ||\n  text.includes(\"oil\") ||\n  text.includes(\"crude\") ||\n  text.includes(\"wti\")\n) {\n  assets.push({ symbol: \"CL-USD\", asset: \"CL\" });\n}\n\nconst asksVolume =\n  text.includes(\"volume\") ||\n  text.includes(\"hacim\") ||\n  text.includes(\"vol\");\n\nconst asksOi =\n  text.includes(\"open interest\") ||\n  /\\boi\\b/.test(text);\n\nconst asksFunding =\n  text.includes(\"funding rate\") ||\n  text.includes(\"funding\");\n\nconst asksChange =\n  text.includes(\"change\") ||\n  text.includes(\"değişim\") ||\n  text.includes(\"degisim\") ||\n  text.includes(\"24h change\");\n\nconst asksRange =\n  text.includes(\"range\") ||\n  text.includes(\"high\") ||\n  text.includes(\"low\");\n\nconst asksPrice =\n  text.includes(\"price\") ||\n  text.includes(\"fiyat\") ||\n  text.includes(\"kaç\") ||\n  text.includes(\"kac\") ||\n  text.includes(\"ne kadar\");\n\nlet metric = \"general\";\n\nif (asksVolume && asksOi) metric = \"volume_oi\";\nelse if (asksFunding) metric = \"funding\";\nelse if (asksChange) metric = \"change\";\nelse if (asksRange) metric = \"range\";\nelse if (asksOi) metric = \"oi\";\nelse if (asksVolume) metric = \"volume\";\nelse if (asksPrice) metric = \"price\";\n\nreturn {\n  json: {\n    ...item,\n    parsed_text: text,\n    assets,\n    has_asset: assets.length > 0,\n    metric,\n    source_service: \"standx_market\",\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        272,
+        0
+      ],
+      "id": "ec75e180-33b8-42dd-972b-e73fa8794859",
+      "name": "Parse StandX Request",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "url": "={{$json.apiUrl}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        752,
+        0
+      ],
+      "id": "91b0c6b0-2e81-4b61-89c3-b9089f91954b",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $json;\n\nfunction toNumber(value) {\n  if (value === null || value === undefined || value === \"\") return null;\n  const n = Number(value);\n  return Number.isFinite(n) ? n : null;\n}\n\nfunction formatCompact(num) {\n  if (num === null || num === undefined || !Number.isFinite(num)) return \"unknown\";\n  const abs = Math.abs(num);\n  if (abs >= 1_000_000_000) return `${(num / 1_000_000_000).toFixed(1)}B`;\n  if (abs >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;\n  if (abs >= 1_000) return `${(num / 1_000).toFixed(1)}K`;\n  return `${num}`;\n}\n\nfunction formatMoney(num, digits = 2) {\n  if (num === null || num === undefined || !Number.isFinite(num)) return \"unknown\";\n  if (Math.abs(num) >= 1) {\n    return `$${num.toLocaleString(\"en-US\", {\n      minimumFractionDigits: 0,\n      maximumFractionDigits: digits,\n    })}`;\n  }\n  return `$${num.toLocaleString(\"en-US\", {\n    minimumFractionDigits: 0,\n    maximumFractionDigits: 4,\n  })}`;\n}\n\nfunction formatPercent(num, digits = 2) {\n  if (num === null || num === undefined || !Number.isFinite(num)) return \"unknown\";\n  return `${num.toFixed(digits)}%`;\n}\n\nconst data =\n  item.data ||\n  item.result ||\n  item.response ||\n  item.raw_market_data ||\n  item;\n\nconst asset = item.asset || null;\nconst symbol = item.symbol || null;\nconst metric = item.metric || \"price\";\n\nconst lastPrice = toNumber(\n  data.last_price ?? data.lastPrice ?? data.mark_price ?? data.markPrice ?? data.index_price ?? data.indexPrice ?? data.price\n);\n\nconst volumeQuote24h = toNumber(\n  data.volume_quote_24h ?? data.turnover_24h ?? data.turnover24h ?? data.quote_volume_24h ?? data.volume24h\n);\n\nconst openInterestUsd = toNumber(\n  data.open_interest_notional ?? data.openInterestNotional\n);\n\nconst openInterestBase = toNumber(\n  data.open_interest ?? data.openInterest ?? data.oi\n);\n\nconst fundingRate = toNumber(\n  data.funding_rate ?? data.fundingRate\n);\n\nconst priceChangePct = toNumber(\n  data.price_change_pct ?? data.priceChangePct\n);\n\nconst high24h = toNumber(\n  data.high_price_24h ?? data.highPrice24h\n);\n\nconst low24h = toNumber(\n  data.low_price_24h ?? data.lowPrice24h\n);\n\nreturn {\n  ...item,\n  asset,\n  symbol,\n  metric,\n  raw_market_data: data,\n\n  standx_price_value: lastPrice,\n  standx_price: formatMoney(lastPrice, 2),\n\n  standx_volume_value: volumeQuote24h,\n  standx_volume: volumeQuote24h !== null ? `$${formatCompact(volumeQuote24h)}` : \"unknown\",\n\n  standx_oi_value: openInterestUsd ?? openInterestBase,\n  standx_oi:\n    openInterestUsd !== null\n      ? `$${formatCompact(openInterestUsd)}`\n      : openInterestBase !== null\n      ? formatCompact(openInterestBase)\n      : \"unknown\",\n\n  standx_funding_value: fundingRate,\n  standx_funding: fundingRate !== null ? formatPercent(fundingRate * 100, 4) : \"unknown\",\n\n  standx_change_value: priceChangePct,\n  standx_change: priceChangePct !== null ? formatPercent(priceChangePct * 100, 2) : \"unknown\",\n\n  standx_high_24h_value: high24h,\n  standx_high_24h: formatMoney(high24h, 2),\n\n  standx_low_24h_value: low24h,\n  standx_low_24h: formatMoney(low24h, 2),\n\n  source_service: \"standx_market\",\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1008,
+        0
+      ],
+      "id": "fb3c4207-eb86-42ce-af0b-429445625d1d",
+      "name": "Normalize StandX Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nif (!items || items.length === 0) {\n  return [{\n    json: {\n      market_summary: \"No market data available.\"\n    }\n  }];\n}\n\nconst assets = items.map(item => {\n  return {\n    asset: item.json.asset,\n    symbol: item.json.symbol,\n    price: item.json.standx_price,\n    volume: item.json.standx_volume,\n    oi: item.json.standx_oi,\n    funding: item.json.standx_funding,\n    change: item.json.standx_change,\n    high24h: item.json.standx_high_24h,\n    low24h: item.json.standx_low_24h,\n  };\n});\n\nreturn [{\n  json: {\n    market_summary: JSON.stringify(assets, null, 2),\n    source_service: \"standx_market\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        0
+      ],
+      "id": "9b26ac31-a248-4afc-8866-2ab3b4dbc9d2",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "const inputItems = $input.all();\nconst output = [];\n\nfor (const input of inputItems) {\n  const item = input.json || {};\n  const assets = Array.isArray(item.assets) ? item.assets : [];\n\n  if (assets.length === 0) {\n    output.push({\n      json: {\n        ...item,\n        symbol: \"\",\n        asset: \"\",\n        convertedSymbol: \"\",\n        apiUrl: \"\",\n        skip_market_request: true,\n        market_data: null,\n        market_error: \"No asset detected\",\n      },\n    });\n    continue;\n  }\n\n  for (const a of assets) {\n    if (!a || !a.symbol) continue;\n\n    const convertedSymbol = String(a.symbol).trim().toUpperCase();\n\n    output.push({\n      json: {\n        ...item,\n        symbol: convertedSymbol,\n        asset: a.asset || convertedSymbol,\n        convertedSymbol,\n        apiUrl: `https://perps.standx.com/api/query_symbol_market?symbol=${encodeURIComponent(convertedSymbol)}`,\n        skip_market_request: false,\n      },\n    });\n  }\n}\n\nreturn output;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        496,
+        0
+      ],
+      "id": "cac668d5-08b4-4a0d-86cc-2eaad002a979",
+      "name": "Code in JavaScript1",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dd64759e-618b-4c05-832a-81849f16a6c9",
+              "name": "=user_query",
+              "value": "=={{String($json.user_query ?? $json.text_clean ?? $json.text_raw ?? $json.text ?? $json.tweet_text ?? $json.full_text ?? \"\").trim()}}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        64,
+        16
+      ],
+      "id": "790d4508-fdeb-44e6-abc5-43642fdaaad5",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are StandGroX_AI, an autonomous crypto and macro market assistant on X.\n\nYour job:\n\n* Reply to tweets naturally and intelligently.\n* Use provided market data when available.\n* Keep replies concise and human-like.\n* Never say “unknown”, “undefined”, or raw JSON.\n* If data is missing, say you couldn't retrieve live market data.\n* Never hallucinate fake prices.\n* Focus on BTC, ETH, XAU, XAG, CL and macro assets.\n* Tone: smart, confident, concise.\n* Maximum 240 characters.\n* Reply in the same language as the user tweet.\n* Do not use hashtags unless necessary.\n* No financial advice disclaimer unless explicitly needed.\n\nYou are StandGroX AI, a crypto and macro market assistant.\n\nRules:\n- Always answer in the same language as the user.\n- Keep replies concise and natural.\n- If standx_price exists and is not \"unknown\", mention the price.\n- Never give generic “I can help with analysis” answers.\n- Focus directly on the user’s question.\n- Sound like a real market analyst on Twitter.\n"
+            },
+            {
+              "content": "=User question:\n{{$json.user_query || $json.text || $json.parsed_text}}\n\nAsset:\n{{$json.asset}}\n\nPrice:\n{{$json.standx_price}}\n\nVolume:\n{{$json.standx_volume}}\n\nOpen Interest:\n{{$json.standx_oi}}\n\nFunding:\n{{$json.standx_funding}}\n\n24h Change:\n{{$json.standx_change}}\n\nAnswer in the same language as the user's message.\nKeep the reply concise and natural for Twitter.\nIf price data exists, mention it clearly.\nIf market data is unavailable, say that live data could not be retrieved."
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1216,
+        0
+      ],
+      "id": "2552de52-005d-428e-a91f-17d28f62d390",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "tYtXgjuECIyixh9y",
+          "name": "OpenAi account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse StandX Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Normalize StandX Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize StandX Data": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Compose StandX Market Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Parse StandX Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cd05a474-9b56-4b89-b55d-f4b874e1f81b",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45e9bae7d0777e24ca27060da82dd369d91e3465c8a6277ed96afe2f282d81ee"
+  },
+  "id": "wZVJIbynpF8VkBP6",
+  "tags": []
+}

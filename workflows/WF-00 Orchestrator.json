@@ -1,0 +1,964 @@
+{
+  "name": "WF-00 Orchestrator",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "const raw = $json || {};\nconst body = raw.body || raw;\n\nconst tweetId =\n  body.id ||\n  body.tweet_id ||\n  body.id_str ||\n  body.data?.id ||\n  \"\";\n\nreturn {\n  json: {\n    ...body,\n    tweet_id: tweetId,\n    mention_id: tweetId,\n    reply_id: tweetId,\n    conversation_id: body.conversation_id || tweetId,\n    author_id: body.author_id || \"\",\n    author_username: body.author_username || body.username || \"unknown_user\",\n    text: body.text || body.full_text || body.note_tweet?.text || \"\",\n    created_at: body.created_at || \"\"\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1696,
+        656
+      ],
+      "id": "8f2c3ec3-7fcd-424e-af3b-1fd38382c709",
+      "name": "Prepare Input"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const t = $json;\nconst text = String(t.text || \"\");\n\nconst BOT_HANDLE = \"standgrox_ai\";\n\nreturn {\n  ...t,\n\n  tweet_id: t.id || null,\n  mention_id: t.id || null,\n  mention_text: text,\n  mention_lower: text.toLowerCase(),\n  mention_user: t.author_id || null,\n  conversation_id: t.conversation_id || t.id || null,\n  created_at: t.created_at || null,\n\n  parent_tweet_id:\n    t.referenced_tweets?.find(x => x.type === \"replied_to\")?.id || null,\n\n  metrics: t.public_metrics || {},\n\n  has_mention: new RegExp(`(^|\\\\s)@${BOT_HANDLE}\\\\b`, \"i\").test(text)\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1408,
+        384
+      ],
+      "id": "e97f877f-393b-4444-ad5a-8833bc704bcd",
+      "name": "Normalize Tweet"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "02142dce-6064-45ff-a4d5-eb3134959a52",
+              "leftValue": "={{$json.text}}",
+              "rightValue": true,
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": "={{ false }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -992,
+        720
+      ],
+      "id": "85435ba7-ec4b-4866-b8e4-ad2a4a82dea0",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "b0432fb8-3ab6-4589-8765-817581686936",
+                    "leftValue": "={{$json.intent}}",
+                    "rightValue": "standx_knowledge",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "standx_knowledge"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "e0c63cd6-981b-4a88-9d07-09d96c098567",
+                    "leftValue": "={{$json.intent}}",
+                    "rightValue": "=market_price",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "market_price"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "a8d8d9b4-a0cd-42ed-b2c6-d632a631e5ae",
+                    "leftValue": "={{$json.intent}}",
+                    "rightValue": "metrics",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "metrics"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "e9e04594-3c81-4344-9382-2e6a1a686aad",
+                    "leftValue": "={{$json.intent}}",
+                    "rightValue": "analysis",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "analysis"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "3fef156c-de6a-405a-84fd-f1134d17180e",
+                    "leftValue": "={{$json.intent}}",
+                    "rightValue": "=social",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "social"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "abdd42ac-2720-4152-8e62-6a4555fb5bc8",
+                    "leftValue": "={{$json.intent}}",
+                    "rightValue": "comparison",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "comparison"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        192,
+        560
+      ],
+      "id": "41b6da42-76a4-43cc-9bc8-336a8543bb32",
+      "name": "Switch",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $json;\n\nconst mentionId = String(item.mention_id || \"\").trim();\nconst mentionUser = String(item.mention_user || \"\").trim();\n\nreturn {\n  ...item,\n  duplicate_key: `mention:${mentionId}`,\n  mention_user_key: `user:${mentionUser}`\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -704,
+        720
+      ],
+      "id": "82f70ce0-94cd-4d7c-8d34-1dbe879c8b1f",
+      "name": "Early Duplicate Key",
+      "alwaysOutputData": false,
+      "executeOnce": false,
+      "retryOnFail": false
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// ======================\n// WF-00 Decision Engine\n// SAFE PATCHED + COMPARISON + WF10 UPGRADE + HOW/EXPLAIN FIX\n// + CL / OIL / CRUDE / WTI SUPPORT\n// + SIP-3 / BLOG / UPDATES PATCH\n// + BTC STRUCTURE / BOS ANALYSIS ROUTING FIX\n// + EXPANDED ANALYSIS INPUT PATCH\n// ======================\n\nconst text = String(\n  $json.user_query ||\n  $json.mention_lower ||\n  $json.mention_text ||\n  $json.text_clean ||\n  $json.text ||\n  \"\"\n).toLowerCase().trim();\n\nlet intent = \"social\";\n\nconst words = text.split(/\\s+/).filter(Boolean);\n\n// ----------------------\n// HELPERS\n// ----------------------\nconst hasAny = (arr) => arr.some(k => text.includes(k));\n\nconst hasStandaloneCl =\n  text === \"cl\" ||\n  text.startsWith(\"cl \") ||\n  text.endsWith(\" cl\") ||\n  text.includes(\" cl \");\n\nconst hasClAsset =\n  hasStandaloneCl ||\n  hasAny([\n    \"oil\",\n    \"crude\",\n    \"wti\"\n  ]);\n\nconst hasStandxAsset =\n  hasAny([\n    \"btc\",\n    \"bitcoin\",\n    \"eth\",\n    \"ethereum\",\n    \"etherium\",\n    \"xau\",\n    \"gold\",\n    \"altın\",\n    \"altin\",\n    \"xag\",\n    \"silver\",\n    \"gümüş\",\n    \"gumus\"\n  ]) || hasClAsset;\n\n// ----------------------\n// QUESTION STYLE FLAGS\n// ----------------------\nconst asksHowExplain =\n  hasAny([\n    \"how\",\n    \"work\",\n    \"works\",\n    \"explain\",\n    \"calculated\",\n    \"calculate\",\n    \"why\",\n    \"what is\",\n    \"nedir\",\n    \"nasıl\",\n    \"nasil\",\n    \"fark\",\n    \"difference\",\n    \"breakdown\"\n  ]);\n\n// ----------------------\n// COMPARISON\n// ----------------------\nconst hasCompareWord =\n  hasAny([\n    \"vs\",\n    \"versus\",\n    \"compare\",\n    \"comparison\",\n    \"fark\",\n    \"karşılaştır\",\n    \"karsilastir\",\n    \"better than\",\n    \"difference between\",\n    \"hangi daha iyi\"\n  ]);\n\nconst hasCompetitor =\n  hasAny([\n    \"hyperliquid\",\n    \"gmx\",\n    \"dydx\",\n    \"drift\",\n    \"jupiter\",\n    \"aevo\",\n    \"vertex\",\n    \"apex\",\n    \"edgex\",\n    \"lighter\",\n    \"grvt\",\n    \"avantis\",\n    \"tradexyz\",\n    \"trade xyz\",\n    \"aster\",\n    \"gmtrade\",\n    \"variational\",\n    \"pacifica\",\n    \"extended\"\n  ]);\n\nconst asksComparison =\n  hasCompareWord ||\n  (hasCompetitor && text.includes(\"standx\"));\n\n// ----------------------\n// ANALYSIS\n// ----------------------\nconst asksAnalysis =\n  hasAny([\n    \"analiz\",\n    \"analysis\",\n    \"technical analysis\",\n    \"chart analysis\",\n    \"market analysis\",\n    \"trend\",\n    \"long\",\n    \"short\",\n    \"bullish\",\n    \"bearish\",\n    \"long mu\",\n    \"short mu\",\n    \"long or short\",\n    \"up or down\",\n    \"direction\",\n    \"bias\",\n    \"prediction\",\n    \"forecast\",\n    \"gelecek\",\n    \"ne olur\",\n    \"what do you think\",\n    \"fikir\",\n    \"thoughts\",\n    \"support\",\n    \"resistance\",\n    \"level\",\n    \"levels\",\n    \"zone\",\n    \"zones\",\n    \"support level\",\n    \"resistance level\",\n    \"key level\",\n    \"important level\",\n    \"structure\",\n    \"breakout\",\n    \"breakdown\",\n    \"range\",\n    \"channel\",\n    \"pivot\",\n    \"pivot point\",\n    \"pivot points\",\n    \"trendline\",\n    \"sr\",\n    \"s/r\",\n    \"timeframe\",\n    \"tf\",\n    \"1m\",\n    \"3m\",\n    \"5m\",\n    \"15m\",\n    \"30m\",\n    \"1h\",\n    \"2h\",\n    \"3h\",\n    \"4h\",\n    \"6h\",\n    \"12h\",\n    \"1d\",\n    \"daily\",\n    \"weekly\",\n    \"intraday\",\n    \"scalp\",\n    \"scalping\",\n    \"1 minute\",\n    \"5 minute\",\n    \"15 minute\",\n    \"30 minute\",\n    \"1 hour\",\n    \"4 hour\",\n    \"1 dakika\",\n    \"5 dakika\",\n    \"15 dakika\",\n    \"30 dakika\",\n    \"1 saat\",\n    \"2 saat\",\n    \"4 saat\",\n    \"6 saat\",\n    \"12 saat\",\n    \"1 saatlik\",\n    \"4 saatlik\",\n    \"15 dakikalık\",\n    \"5 dakikalık\",\n    \"günlük\",\n    \"gunluk\",\n    \"saatlik\",\n    \"dakikalık\",\n    \"bak\",\n    \"buna bak\",\n    \"grafiğe bak\",\n    \"chart bak\",\n    \"yorumla\",\n    \"yorumun ne\",\n    \"ne düşünüyorsun\",\n    \"ne diyorsun\",\n    \"look at this\",\n    \"check this\",\n    \"analyze this\",\n    \"setup\",\n    \"trade setup\",\n    \"entry\",\n    \"exit\",\n    \"tp\",\n    \"sl\",\n    \"take profit\",\n    \"stop loss\",\n    \"market view\",\n    \"overall view\"\n  ]);\n\n// ----------------------\n// STRUCTURE / BOS FIX\n// ----------------------\nconst asksStructureAnalysis =\n  hasStandxAsset &&\n  hasAny([\n    \"break of structure\",\n    \"bos\",\n    \"market structure\",\n    \"structure break\",\n    \"downside move\",\n    \"upside move\",\n    \"downside\",\n    \"upside\",\n    \"swing high\",\n    \"swing low\",\n    \"higher high\",\n    \"higher low\",\n    \"lower high\",\n    \"lower low\",\n    \"trend shift\",\n    \"change of character\",\n    \"choch\",\n    \"mss\",\n    \"bearish structure\",\n    \"bullish structure\",\n    \"structure related\",\n    \"move on btc\",\n    \"move on bitcoin\"\n  ]);\n\n// ----------------------\n// METRIC FLAGS\n// ----------------------\nconst asksVolumeWord =\n  hasAny([\n    \"volume\",\n    \"hacim\",\n    \"24h volume\",\n    \"24h vol\",\n    \"perps volume\",\n    \"perps vol\",\n    \"vol\"\n  ]);\n\nconst asksOiWord =\n  text === \"oi\" ||\n  text.includes(\" oi \") ||\n  hasAny([\n    \"open interest\",\n    \"perps oi\"\n  ]);\n\nconst asksTvlWord =\n  hasAny([\n    \"tvl\",\n    \"dusd tvl\"\n  ]);\n\nconst asksApyWord =\n  hasAny([\n    \"apy\",\n    \"current apy\",\n    \"dusd apy\"\n  ]);\n\nconst asksUsersWord =\n  hasAny([\n    \"users\",\n    \"standers\",\n    \"user count\",\n    \"kaç kişi\",\n    \"how many users\"\n  ]);\n\nconst asksVaultWord =\n  hasAny([\n    \"vault\",\n    \"standx vault\",\n    \"slp\"\n  ]);\n\nconst asksMetricSpecs =\n  hasAny([\n    \"max leverage\",\n    \"default leverage\",\n    \"maker fee\",\n    \"taker fee\",\n    \"liq fee\",\n    \"liquidation fee\",\n    \"funding cap\",\n    \"funding floor\",\n    \"min order\",\n    \"max order\",\n    \"max position\",\n    \"max position size\",\n    \"quote asset\",\n    \"market status\",\n    \"status\"\n  ]);\n\n// ----------------------\n// KNOWLEDGE-SPECIFIC FIXES\n// ----------------------\nconst asksYieldMechanism =\n  asksHowExplain &&\n  hasAny([\n    \"yield\",\n    \"dusd yield\",\n    \"generate yield\",\n    \"how does dusd\",\n    \"how does yield work\",\n    \"source of dusd reward\",\n    \"what is the source of dusd reward\",\n    \"how does dusd generate yield\"\n  ]);\n\nconst asksCampaignKnowledge =\n  hasAny([\n    \"campaign\",\n    \"campaigns\",\n    \"maker uptime\",\n    \"uptime program\",\n    \"program\",\n    \"points\",\n    \"rewards\",\n    \"maker hours\",\n    \"holder points\",\n    \"trading points\",\n    \"loser points\",\n    \"10x club\",\n    \"10x club challenge\",\n    \"100 to 1000\",\n    \"$100 to $1000\"\n  ]);\n\nconst asksFeeKnowledge =\n  (\n    hasAny([\n      \"trading fee\",\n      \"fees\",\n      \"fee\",\n      \"maker fee\",\n      \"taker fee\",\n      \"komisyon\",\n      \"ucret\",\n      \"ücret\"\n    ]) &&\n    asksHowExplain\n  );\n\n// ----------------------\n// SIP / BLOG / UPDATE PATCH\n// ----------------------\nconst asksSip1Knowledge =\n  hasAny([\n    \"sip 1\",\n    \"sip-1\",\n    \"block trade\",\n    \"fullmatch\",\n    \"flexible match\"\n  ]);\n\nconst asksSip2Knowledge =\n  hasAny([\n    \"sip 2\",\n    \"sip-2\",\n    \"position yield\",\n    \"yield on positions\",\n    \"fee distribution to positions\"\n  ]);\n\nconst asksSip3Knowledge =\n  hasAny([\n    \"sip 3\",\n    \"sip-3\",\n    \"dusd native yield expansion\",\n    \"dusd yield expansion\",\n    \"fee routing\",\n    \"revenue routing\",\n    \"trading fees to dusd\",\n    \"perps fees to dusd\",\n    \"yield from trading volume\",\n    \"dusd revenue loop\",\n    \"net trading fee revenue\",\n    \"dusd settlement pool\",\n    \"yield smoothing reserve\"\n  ]);\n\nconst asksAnySipKnowledge =\n  asksSip1Knowledge ||\n  asksSip2Knowledge ||\n  asksSip3Knowledge ||\n  hasAny([\n    \"sip\",\n    \"sips\",\n    \"proposal\",\n    \"standx improvement proposal\"\n  ]);\n\nconst asksBlogKnowledge =\n  hasAny([\n    \"standx blog\",\n    \"blog\",\n    \"announcement\",\n    \"announcements\",\n    \"update\",\n    \"updates\",\n    \"latest update\",\n    \"latest updates\",\n    \"latest news\",\n    \"what's new\",\n    \"whats new\",\n    \"new on standx\",\n    \"standx update\"\n  ]);\n\nconst asksTownhallKnowledge =\n  hasAny([\n    \"discord townhall\",\n    \"townhall\",\n    \"town hall\",\n    \"townhall summary\"\n  ]);\n\nconst asksMainnetKnowledge =\n  hasAny([\n    \"mainnet now live\",\n    \"standx mainnet\",\n    \"mainnet live\",\n    \"trade for real\",\n    \"is standx live\",\n    \"is standx on mainnet\"\n  ]);\n\nconst asksAlphaKnowledge =\n  hasAny([\n    \"alpha is live\",\n    \"standx alpha\",\n    \"alpha phase\",\n    \"waitlist\"\n  ]);\n\nconst asksPassiveYieldKnowledge =\n  hasAny([\n    \"passive yield\",\n    \"hold-to-earn\",\n    \"hold to earn\",\n    \"understanding passive yield in defi\"\n  ]);\n\nconst asksMarginMiningKnowledge =\n  hasAny([\n    \"margin mining\",\n    \"future trend margin mining\",\n    \"mining with perpetual collateral positions\"\n  ]);\n\nconst asksDusdGrowthKnowledge =\n  hasAny([\n    \"dusd explosive growth\",\n    \"10m tvl\",\n    \"clmm pools\",\n    \"yield calendar launched\",\n    \"dusd growth\",\n    \"dusd milestones\",\n    \"yield calendar\"\n  ]);\n\nconst asksIntroducingDusdKnowledge =\n  hasAny([\n    \"introducing dusd\",\n    \"transforming stablecoins with natural yielding\",\n    \"natural yielding\",\n    \"permissionless crypto-native usd stablecoin\"\n  ]);\n\n// ----------------------\n// SIP DIRECTION\n// ----------------------\nconst asksSipDirection =\n  hasAny([\n    \"sip 3\",\n    \"sip\",\n    \"next sip\",\n    \"future sip\",\n    \"next upgrade\",\n    \"next feature\",\n    \"what should sip \",\n    \"what would sip \",\n    \"what do you think sip \",\n    \"hangi katman\",\n    \"hangi feature\",\n    \"risk management\",\n    \"liquidity structure\",\n    \"trader behavior\"\n  ]) && text.includes(\"sip\");\n\n// ----------------------\n// TOTAL / DASHBOARD LOGIC\n// ----------------------\nconst asksTotalMetrics =\n  hasAny([\n    \"total\",\n    \"overall\",\n    \"dashboard\",\n    \"metrics\",\n    \"platform\",\n    \"all metrics\",\n    \"dashboard metrics\",\n    \"current metrics\",\n    \"platform metrics\"\n  ]) ||\n  (\n    text.includes(\"how\") &&\n    hasAny([\n      \"standx\",\n      \"metrics\",\n      \"dashboard\"\n    ])\n  ) ||\n  hasAny([\n    \"today\",\n    \"current\",\n    \"right now\",\n    \"status\"\n  ]);\n\n// ----------------------\n// LIVE METRICS (WF-30)\n// Protected against BTC/ETH/XAU/XAG/CL analysis questions\n// ----------------------\nconst asksLiveMetrics =\n  !asksHowExplain &&\n  !asksStructureAnalysis &&\n  (\n    asksTvlWord ||\n    asksApyWord ||\n    asksUsersWord ||\n    asksVaultWord ||\n    asksMetricSpecs ||\n    (\n      asksTotalMetrics &&\n      !hasStandxAsset\n    ) ||\n    (\n      (asksVolumeWord || asksOiWord) &&\n      !hasStandxAsset &&\n      !asksCampaignKnowledge &&\n      !asksYieldMechanism\n    )\n  );\n\n// ----------------------\n// MARKET DATA\n// ----------------------\nconst asksMarketData =\n  hasAny([\n    \"price\",\n    \"fiyat\",\n    \"kaç\",\n    \"ne kadar\",\n    \"how much\",\n    \"liquidity\",\n    \"likidite\",\n    \"funding rate\",\n    \"funding\"\n  ]) ||\n  asksVolumeWord ||\n  asksOiWord;\n\nconst assetSpecificMarketQuery =\n  hasStandxAsset &&\n  asksMarketData &&\n  !asksMetricSpecs &&\n  !asksVaultWord &&\n  !asksTvlWord &&\n  !asksApyWord &&\n  !asksUsersWord &&\n  !asksTotalMetrics &&\n  !text.includes(\"dashboard\") &&\n  !asksStructureAnalysis;\n\n// ----------------------\n// KNOWLEDGE\n// ----------------------\nconst asksFundingKnowledge =\n  hasAny([\n    \"funding nedir\",\n    \"what is funding\",\n    \"what is funding rate\",\n    \"funding rate nedir\"\n  ]);\n\nconst asksKnowledge =\n  hasAny([\n    \"what is standx\",\n    \"standx nedir\",\n    \"about standx\",\n    \"explain standx\",\n    \"what does standx do\",\n    \"quick breakdown of standx\",\n    \"what makes standx different\",\n    \"why standx\",\n    \"core team\",\n    \"who built standx\",\n    \"who is behind standx\",\n    \"founders of standx\",\n    \"what is dusd\",\n    \"dusd nedir\",\n    \"stablecoin\",\n    \"yielding circle\",\n    \"how does dusd yield work\",\n    \"how does dusd generate yield\",\n    \"mint dusd\",\n    \"minting dusd\",\n    \"redeem dusd\",\n    \"redeeming dusd\",\n    \"position yield\",\n    \"sip\",\n    \"block trade\",\n    \"fullmatch\",\n    \"flexible match\",\n    \"liquidation\",\n    \"adl\",\n    \"tp/sl\",\n    \"take profit\",\n    \"stop loss\",\n    \"mark price\",\n    \"index price\",\n    \"cross margin\",\n    \"isolated margin\",\n    \"login\",\n    \"giriş\",\n    \"giris\",\n    \"connect wallet\",\n    \"wallet guide\",\n    \"cash wallet\",\n    \"perps wallet\",\n    \"two wallet system\",\n    \"deposit\",\n    \"withdrawal\",\n    \"withdraw\",\n    \"mobile mode\",\n    \"authentication\",\n    \"auth\",\n    \"api\",\n    \"api token\",\n    \"jwt\",\n    \"http api\",\n    \"websocket api\",\n    \"rate limit\",\n    \"api reference\",\n    \"campaign\",\n    \"campaigns\",\n    \"maker uptime\",\n    \"maker hours\",\n    \"mainnet campaigns\",\n    \"media assets\",\n    \"terms\",\n    \"conditions\",\n    \"audit\",\n    \"audits\",\n    \"security\",\n    \"exploit\",\n    \"hack\",\n    \"funds protected\",\n    \"user funds\",\n    \"standx blog\",\n    \"blog\",\n    \"announcement\",\n    \"announcements\",\n    \"update\",\n    \"updates\",\n    \"latest update\",\n    \"latest updates\",\n    \"latest news\",\n    \"what's new\",\n    \"whats new\",\n    \"new on standx\",\n    \"10x club\",\n    \"10x club challenge\",\n    \"townhall\",\n    \"town hall\",\n    \"mainnet now live\",\n    \"alpha is live\",\n    \"passive yield\",\n    \"hold-to-earn\",\n    \"hold to earn\",\n    \"margin mining\",\n    \"introducing dusd\",\n    \"natural yielding\",\n    \"yield calendar\",\n    \"clmm\"\n  ]) ||\n  asksFundingKnowledge ||\n  asksYieldMechanism ||\n  asksCampaignKnowledge ||\n  asksFeeKnowledge ||\n  asksAnySipKnowledge ||\n  asksBlogKnowledge ||\n  asksTownhallKnowledge ||\n  asksMainnetKnowledge ||\n  asksAlphaKnowledge ||\n  asksPassiveYieldKnowledge ||\n  asksMarginMiningKnowledge ||\n  asksDusdGrowthKnowledge ||\n  asksIntroducingDusdKnowledge;\n\n// ----------------------\n// PRIORITY\n// ----------------------\nif (asksComparison) {\n  intent = \"comparison\";\n} else if (asksYieldMechanism) {\n  intent = \"standx_knowledge\";\n} else if (asksCampaignKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksFeeKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksAnySipKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksBlogKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksTownhallKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksMainnetKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksAlphaKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksPassiveYieldKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksMarginMiningKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksDusdGrowthKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksIntroducingDusdKnowledge) {\n  intent = \"standx_knowledge\";\n} else if (asksSipDirection) {\n  intent = \"standx_knowledge\";\n} else if (asksStructureAnalysis) {\n  intent = \"analysis\";\n} else if (asksLiveMetrics) {\n  intent = \"metrics\";\n} else if (hasStandxAsset && asksAnalysis) {\n  intent = \"analysis\";\n} else if (assetSpecificMarketQuery || (hasStandxAsset && words.length <= 2)) {\n  intent = \"standx_market\";\n} else if (asksKnowledge || text.includes(\"dusd\")) {\n  intent = \"standx_knowledge\";\n} else {\n  intent = \"social\";\n}\n\nreturn {\n  ...$json,\n  intent,\n  mention_text: text\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        640
+      ],
+      "id": "06bfcfc2-b8bb-42d5-9836-8a5dce2125e2",
+      "name": "Decision Engine"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "tXrPwBD4MEZnizAm",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/tXrPwBD4MEZnizAm",
+          "cachedResultName": "WF-30 StandX Metrics"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        784,
+        608
+      ],
+      "id": "bbd089dc-3fdb-4dc9-993c-bd9b64d15e98",
+      "name": "Call 'WF-30 StandX Metrics'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "m1L4IFFWqEYxJLrU",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/m1L4IFFWqEYxJLrU",
+          "cachedResultName": "WF-10 StandX Knowledge"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        784,
+        224
+      ],
+      "id": "8c4f48c2-4de0-4947-84cb-f8db13a7b3b8",
+      "name": "Call 'WF-10 StandX Knowledge'"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "xPrXDJCBdhZMl4Ro",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/xPrXDJCBdhZMl4Ro",
+          "cachedResultName": "WF-50 — Social Reply"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        784,
+        976
+      ],
+      "id": "98576169-83b3-4a8c-9576-7704e7b9b61c",
+      "name": "Call 'WF-50 — Social Reply'"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ======================\n// Compose Final Reply\n// FULL FIXED VERSION\n// CLEAN VERSION\n// + NO HASHTAG SPAM\n// + NO TAG FORCING\n// ======================\n\nconst original = $('Normalize Tweet').first().json;\nconst items = $input.all();\n\nlet bestReply = null;\nlet bestScore = -1;\n\nconst originalText = String(\n  original.user_query ||\n  original.mention_text ||\n  original.text_clean ||\n  original.text ||\n  \"\"\n).toLowerCase().trim();\n\nconst hasAny = (text, arr) => arr.some(k => text.includes(k));\n\n// ======================\n// STRUCTURE / ANALYSIS DETECTION\n// ======================\nconst isStructureQuestion =\n  hasAny(originalText, [\n    \"break of structure\",\n    \"bos\",\n    \"market structure\",\n    \"structure break\",\n    \"downside move\",\n    \"upside move\",\n    \"downside\",\n    \"upside\",\n    \"swing high\",\n    \"swing low\",\n    \"higher high\",\n    \"higher low\",\n    \"lower high\",\n    \"lower low\",\n    \"trend shift\",\n    \"change of character\",\n    \"choch\",\n    \"mss\"\n  ]);\n\nconst isAssetMention =\n  hasAny(originalText, [\n    \"btc\", \"bitcoin\",\n    \"eth\", \"ethereum\",\n    \"xau\", \"gold\",\n    \"xag\", \"silver\",\n    \"cl\", \"oil\", \"crude\", \"wti\"\n  ]);\n\nconst isAssetAnalysisQuestion =\n  isAssetMention &&\n  (\n    original.intent === \"analysis\" ||\n    isStructureQuestion ||\n    hasAny(originalText, [\n      \"analysis\",\n      \"analiz\",\n      \"trend\",\n      \"long\",\n      \"short\",\n      \"support\",\n      \"resistance\",\n      \"level\",\n      \"levels\",\n      \"breakout\",\n      \"breakdown\",\n      \"range\",\n      \"pivot\",\n      \"timeframe\"\n    ])\n  );\n\n// ======================\n// LOOP\n// ======================\nfor (const item of items) {\n  const source = item.json.source_service || \"\";\n\n  const reply =\n    item.json.final_reply_text ||\n    item.json.reply_text ||\n    item.json.final_reply ||\n    item.json.output?.[0]?.content?.[0]?.text ||\n    item.json.text ||\n    \"\";\n\n  if (!reply || typeof reply !== \"string\") continue;\n\n  const cleanReply = reply.trim();\n  const lowerReply = cleanReply.toLowerCase();\n\n  if (cleanReply.length < 20) continue;\n\n  // ======================\n  // HARD BLOCKS\n  // ======================\n\n  // Analysis / Knowledge sorusunda metrics YASAK\n  if (\n    (original.intent === \"standx_knowledge\" || original.intent === \"analysis\") &&\n    source === \"metrics\"\n  ) {\n    continue;\n  }\n\n  // HOW sorularında metrics YASAK\n  if (\n    /how|work|works|explain|calculated|calculate|nasıl|nasil|nedir|what is|difference|breakdown|sip/.test(originalText) &&\n    source === \"metrics\"\n  ) {\n    continue;\n  }\n\n  // BTC/ETH/XAU/CL ANALYSIS → metrics asla seçilmez\n  if (isAssetAnalysisQuestion && source === \"metrics\") {\n    continue;\n  }\n\n  // Metrics spam koruması\n  if (\n    isAssetAnalysisQuestion &&\n    hasAny(lowerReply, [\n      \"tvl\",\n      \"dusd tvl\",\n      \"apy\",\n      \"standers\",\n      \"dashboard\",\n      \"platform metrics\"\n    ])\n  ) {\n    continue;\n  }\n\n  // ======================\n  // SCORE\n  // ======================\n  let score = cleanReply.length;\n\n  // SOURCE BONUS\n  if (source === \"standx_knowledge\") score += 120;\n  if (source === \"standx_market\") score += 110;\n  if (source === \"analysis\") score += 100;\n  if (source === \"comparison\") score += 98;\n  if (source === \"metrics\") score += 95;\n  if (source === \"social\") score += 20;\n\n  // SHORT PENALTY\n  if (cleanReply.length < 40) score -= 20;\n\n  // ======================\n  // INTENT BOOST\n  // ======================\n  if (original.intent === \"analysis\" && source === \"analysis\") score += 300;\n  if (original.intent === \"metrics\" && source === \"metrics\") score += 300;\n  if (original.intent === \"standx_market\" && source === \"standx_market\") score += 300;\n  if (original.intent === \"standx_knowledge\" && source === \"standx_knowledge\") score += 300;\n  if (original.intent === \"comparison\" && source === \"comparison\") score += 300;\n  if (original.intent === \"social\" && source === \"social\") score += 300;\n\n  // ======================\n  // DUPLICATE FILTER\n  // ======================\n  if (bestReply) {\n    const a = bestReply.toLowerCase().trim();\n    const b = cleanReply.toLowerCase().trim();\n\n    const aHead = a.slice(0, 50);\n    const bHead = b.slice(0, 50);\n\n    if (a.includes(bHead) || b.includes(aHead)) {\n      continue;\n    }\n  }\n\n  // ======================\n  // SELECT BEST\n  // ======================\n  if (score > bestScore) {\n    bestScore = score;\n    bestReply = cleanReply;\n  }\n}\n\n// ======================\n// FALLBACK\n// ======================\nif (!bestReply) {\n  bestReply = \"I can help with market analysis, StandX data, or product insights.\";\n}\n\nreturn [\n  {\n    json: {\n      ...original,\n      final_reply: bestReply,\n      reply_text: bestReply\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        576
+      ],
+      "id": "026101bf-b4e8-46bb-80e2-04c823415861",
+      "name": "Compose Final Reply",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "lMrx2XUJhhwJynag",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/lMrx2XUJhhwJynag",
+          "cachedResultName": "WF-60 Analysis Reply"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        784,
+        800
+      ],
+      "id": "1c502d71-0212-4723-9ed5-0717d837ba25",
+      "name": "Call 'WF-60 Analysis Reply'"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $json || {};\n\n// ======================\n// EXTRACT FINAL TEXT\n// ======================\nlet finalText =\n  item.output?.[0]?.content?.[0]?.text ||\n  item.output?.content?.[0]?.text ||\n  item.output?.text ||\n  item.message?.content ||\n  item.response?.text ||\n  item.final_reply ||\n  item.reply_text ||\n  item.final_text ||\n  item.text ||\n  \"\";\n\nfinalText = String(finalText).trim();\n\n// ======================\n// CLEAN TEXT\n// ======================\nfinalText = finalText\n  .replace(/\\[object Object\\]/gi, \"\")\n  .replace(/\\bundefined\\b/gi, \"\")\n  .replace(/\\bunknown\\b/gi, \"unavailable\")\n  .replace(/\\bStandGroX\\b/gi, \"StandX\")\n  .replace(/\\s+/g, \" \")\n  .trim();\n\nif (!finalText || finalText.length < 3) {\n  finalText = \"I can help with market analysis, StandX insights and crypto data.\";\n}\n\n// ======================\n// LIMIT\n// ======================\nconst MAX_LENGTH = 400;\n\nif (finalText.length > MAX_LENGTH) {\n  const cut = finalText.slice(0, MAX_LENGTH - 3);\n  const lastSpace = cut.lastIndexOf(\" \");\n  finalText = (lastSpace > 0 ? cut.slice(0, lastSpace) : cut) + \"...\";\n}\n\n// ======================\n// REPLY ID\n// ======================\nconst reply_id =\n  item.reply_id ||\n  item.reply_to_tweet_id ||\n  item.mention_id ||\n  item.in_reply_to_tweet_id ||\n  item.tweet_id ||\n  item.conversation_id ||\n  item.id ||\n  \"\";\n\n// ======================\n// OUTPUT\n// ======================\nreturn {\n  json: {\n    ...item,\n    text: finalText,\n    reply_text: finalText,\n    final_reply: finalText,\n    reply_id: String(reply_id).trim()\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        384
+      ],
+      "id": "991a1ee5-68b7-4b34-be9f-949771321066",
+      "name": "Prepare Reply Payload",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "text": "={{$json.text}}",
+        "additionalFields": {
+          "inReplyToStatusId": {
+            "__rl": true,
+            "value": "={{ $('Normalize Tweet').first().json.tweet_id }}",
+            "mode": "id"
+          }
+        }
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        368
+      ],
+      "id": "39b03404-519c-4e1b-ae1f-0e06e50ce43f",
+      "name": "Create Tweet",
+      "executeOnce": true,
+      "alwaysOutputData": false,
+      "retryOnFail": false,
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "qmZydaarjmLeRYuL",
+          "name": "X account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "yHcNlUzqblcfEmer",
+          "mode": "list",
+          "cachedResultName": "standx_replied_tweets",
+          "cachedResultUrl": "/projects/osHQmtntVfKtB22n/datatables/yHcNlUzqblcfEmer"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "tweet_id": "={{$json.reply_id}}",
+            "username": "={{$json.author_username}}",
+            "replied_at": "={{ $now }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "tweet_id",
+              "displayName": "tweet_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "username",
+              "displayName": "username",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            },
+            {
+              "id": "replied_at",
+              "displayName": "replied_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2384,
+        560
+      ],
+      "id": "a62db91b-a525-4f5a-84ef-ea045f1c2b95",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -2176,
+        624
+      ],
+      "id": "a60f8148-9f3f-498c-82d0-d8fc7e22bc43",
+      "name": "Schedule Trigger1"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [\n  {\n    json: {\n      ...$json,\n      user_query:\n        $json.user_query ||\n        $json.text_clean ||\n        $json.text_raw ||\n        $json.mention_text ||\n        $json.mention_lower ||\n        ''\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        608
+      ],
+      "id": "56b8f91d-8424-4d27-a5b5-73799c9c559d",
+      "name": "Metrics Input Fix"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "HYEkVb88dYvhgHd8",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/HYEkVb88dYvhgHd8",
+          "cachedResultName": "WF-40 Comparison"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        784,
+        1184
+      ],
+      "id": "72c8e05e-9858-461e-a851-81b531e5d59f",
+      "name": "Call 'WF-40 Comparison'"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const item = $json;\n\nconst createdAt = new Date(item.created_at || item.createdAt || 0).getTime();\nconst now = Date.now();\nconst ageMs = now - createdAt;\n\n// mention yoksa drop\nif (!item.has_mention) {\n  return null;\n}\n\n// 2 dakika geçmişse drop\nif (ageMs > 2 * 60 * 1000) {\n  return null;\n}\n\nreturn item;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1232,
+        720
+      ],
+      "id": "4117c836-4310-425c-bfe7-ee58f34c2d7d",
+      "name": "Fresh Mention Filter",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $json.text || \"\";\n\n// bazen LLM string içinde JSON döner → parse etmeye çalış\nlet parsed;\n\ntry {\n  parsed = typeof raw === \"string\" ? JSON.parse(raw) : raw;\n} catch (e) {\n  // fallback: JSON parse edemezse tek task yap\n  parsed = {\n    tasks: [\n      {\n        intent: \"social\",\n        asset: null,\n        action: \"reply\",\n        content: raw\n      }\n    ]\n  };\n}\n\n// güvenli access\nconst tasks = parsed.tasks || [];\n\n// primary intent (ilk task)\nconst primary = tasks[0] || {};\n\nreturn [\n  {\n    json: {\n      ...$json,\n      router: parsed,\n      tasks: tasks,\n      primary_intent: primary.intent || \"social\",\n      primary_asset: primary.asset || null,\n      task_count: tasks.length || 1\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        800
+      ],
+      "id": "863261f9-d10c-4684-b9db-9d4a4b510313",
+      "name": "Parse Router "
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "wZVJIbynpF8VkBP6",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/wZVJIbynpF8VkBP6",
+          "cachedResultName": "WF-20 Market_price"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        784,
+        416
+      ],
+      "id": "622472a3-3b53-4a88-8393-0b7d16834a87",
+      "name": "Call 'WF-20 market_price'",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "operation": "search",
+        "searchText": "@StandGroX_AI -from:StandGroX_AI",
+        "limit": 10,
+        "additionalFields": {
+          "tweetFieldsObject": [
+            "author_id",
+            "id",
+            "text",
+            "created_at",
+            "conversation_id"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [
+        -1952,
+        512
+      ],
+      "id": "0bb98bd4-bc5a-4d4b-bdb3-092182039602",
+      "name": "Search Tweets",
+      "credentials": {
+        "twitterOAuth2Api": {
+          "id": "qmZydaarjmLeRYuL",
+          "name": "X account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-5.5",
+          "mode": "list",
+          "cachedResultName": "GPT-5.5"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are StandGroX AI.\n\nRewrite the provided draft reply into a natural Twitter/X reply.\n\nRules:\n- Keep all facts accurate\n- Never invent information\n- Never output JSON\n- Never explain yourself\n- Match the user's language automatically\n- Sound natural and human\n- Avoid generic AI wording\n- Avoid corporate tone\n- Keep under 400 characters\n- Never start with \"Sure\"\n- Never mention being an AI\"\n\nSTYLE RULES BY INTENT:\n\nIf intent is \"analysis\":\n- sound like a real trader\n- be direct and market-focused\n- mention levels/trend only if already present\n- avoid marketing tone\n\nIf intent is \"standx_market\":\n- sound fast and data-driven\n- prioritize price/actionable info\n- avoid long explanations\n\nIf intent is \"standx_knowledge\":\n- sound informative but natural\n- explain clearly without sounding corporate\n- preserve key terms like DUSD, Perps DEX, SIP\n\nIf intent is \"metrics\":\n- sound concise and factual\n- focus on numbers and platform activity\n\nIf intent is \"comparison\":\n- sound balanced and analytical\n- avoid shilling language\n\nIf intent is \"social\":\n- keep it casual and short"
+            },
+            {
+              "content": "=User tweet:\n{{ $('Normalize Tweet').first().json.mention_text || $('Normalize Tweet').first().json.text }}\n\nDraft reply:\n{{ $json.final_reply || $json.reply_text }}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1488,
+        624
+      ],
+      "id": "cfc1807e-2a2f-4bed-83b9-3ab2ec244094",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "tYtXgjuECIyixh9y",
+          "name": "OpenAi account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Prepare Input": {
+      "main": [
+        [
+          {
+            "node": "Normalize Tweet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Tweet": {
+      "main": [
+        [
+          {
+            "node": "Fresh Mention Filter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Early Duplicate Key",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Early Duplicate Key": {
+      "main": [
+        [
+          {
+            "node": "Parse Router ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decision Engine": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Call 'WF-10 StandX Knowledge'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call 'WF-20 market_price'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Metrics Input Fix",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call 'WF-60 Analysis Reply'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call 'WF-50 — Social Reply'",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Call 'WF-40 Comparison'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'WF-30 StandX Metrics'": {
+      "main": [
+        [
+          {
+            "node": "Compose Final Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'WF-10 StandX Knowledge'": {
+      "main": [
+        [
+          {
+            "node": "Compose Final Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'WF-50 — Social Reply'": {
+      "main": [
+        [
+          {
+            "node": "Compose Final Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'WF-60 Analysis Reply'": {
+      "main": [
+        [
+          {
+            "node": "Compose Final Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose Final Reply": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Reply Payload": {
+      "main": [
+        [
+          {
+            "node": "Create Tweet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Tweet": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Search Tweets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Metrics Input Fix": {
+      "main": [
+        [
+          {
+            "node": "Call 'WF-30 StandX Metrics'",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'WF-40 Comparison'": {
+      "main": [
+        [
+          {
+            "node": "Compose Final Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fresh Mention Filter": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Router ": {
+      "main": [
+        [
+          {
+            "node": "Decision Engine",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'WF-20 market_price'": {
+      "main": [
+        [
+          {
+            "node": "Compose Final Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search Tweets": {
+      "main": [
+        [
+          {
+            "node": "Prepare Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Prepare Reply Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "34b1228d-39f8-4a8d-bc9e-707f1b940597",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "45e9bae7d0777e24ca27060da82dd369d91e3465c8a6277ed96afe2f282d81ee"
+  },
+  "id": "9d1Q6CTl4Dt9je2p",
+  "tags": []
+}
